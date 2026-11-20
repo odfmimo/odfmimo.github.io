@@ -94,8 +94,8 @@
     </template>
     <template id="gacha-periods-template">
         <div class="d-flex flex-column justify-content-center">
-            <div v-for="gacha in gachas">
-                <span class="badge" :class="[gacha.revival ? 'text-bg-secondary' : 'text-bg-primary']" style="width: 5em;">{{gacha.revival ? "Revival" : "New"}}</span> {{gacha.start}} - {{gacha.end}}
+            <div v-for="{isActive, gacha} in gachas">
+                <span :class="{ 'opacity-50': !isActive }"><span class="badge" :class="[gacha.revival ? 'text-bg-secondary' : 'text-bg-primary']" style="width: 5em;">{{gacha.revival ? "Revival" : "New"}}</span> {{gacha.start}} - {{gacha.end}}</span>
             </div>
         </div>
     </template>
@@ -319,21 +319,29 @@
                     const hash = await getHash(new URL(char.image, CHAR_IMG_DIR))
                     if (hash) tempCharHashData.push({ char, hash })
                 }
+                let tempWikiHashData = []
                 for (const wiki of tempWikiData) {
+                    const wikiCharDistance = []
                     const url = await fetch(`https://anothereidos.wikioasis.org/w/api.php?action=query&titles=File:FS_${wiki.docChar.toLowerCase()}.png&prop=imageinfo&iiprop=url&format=json&origin=*`).then(response => response.json()).then(data => {
                         const url = [...Object.values(data.query.pages ?? {})][0]?.imageinfo?.[0]?.url
                         return url
                     })
                     const hash = await getHash(url)
-                    if (hash) {
-                        const found = tempCharHashData.map(charHash => {
-                            const distance = hash.hammingDistance(charHash.hash)
-                            return { charHash, distance }
-                        }).filter(({ distance }) => distance < 8).toSorted((a, b) => a.distance - b.distance)[0]
-                        if (found) {
-                            nameMapData.value.push({ wiki, char: found.charHash.char })
-                            tempCharHashData = tempCharHashData.filter(charHash => charHash != found.charHash)
-                        }
+                    if (hash) tempWikiHashData.push({ wiki, hash })
+                }
+                let tempWikiCharDistanceData = tempWikiHashData.map(wikiHash => {
+                    return tempCharHashData.map(charHash => {
+                        const distance = wikiHash.hash.hammingDistance(charHash.hash)
+                        return { wiki: wikiHash.wiki, char: charHash.char, distance }
+                    })
+                }).flat()
+                while (tempWikiCharDistanceData.length > 0) {
+                    const found = tempWikiCharDistanceData.reduce((minWikiCharDistance, wikiCharDistance) => (wikiCharDistance.distance < minWikiCharDistance.distance ? wikiCharDistance : minWikiCharDistance))
+                    if (!found || found.distance > 8) break
+                    else {
+                        const { wiki, char } = found
+                        nameMapData.value.push({ wiki, char })
+                        tempWikiCharDistanceData = tempWikiCharDistanceData.filter(wikiCharDistance => wikiCharDistance.char != found.char || wikiCharDistance.wiki != found.wiki)
                     }
                 }
             })
@@ -495,7 +503,13 @@
     }).component('GachaPeriods', {
         props: ['gachas'],
         setup(props) {
-            const gachas = computed(() => props.gachas)
+            const gachas = computed(() => props.gachas.map(gacha => {
+                const startDate = new Date(gacha.start)
+                const endDate = new Date(gacha.end)
+                const nowDate = new Date()
+                const isActive = nowDate.getTime() > startDate.getTime() && nowDate.getTime() < endDate.getTime()
+                return { isActive, gacha }
+            }))
             return {
                 gachas
             }
