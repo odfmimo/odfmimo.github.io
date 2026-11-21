@@ -12,7 +12,7 @@
     </style>
 </head>
 <body>
-    <div id="app" class="container">
+    <div id="app" class="container overflow-x-hidden">
         <div class="d-flex flex-column gap-1 overflow-x-hidden">
             <div class="d-flex flex-row flex-wrap column-gap-3 row-gap-1" ref="upper-div">
                 <div class="d-flex flex-row flex-no-wrap column-gap-3" ref="search-input-div">
@@ -38,7 +38,7 @@
                         <div v-if="key"><h6><span :class="{badge: key.color}" :style="{'background-color': key.color}">{{key.title}}</span></h6></div>
                         <div class="d-grid gap-2" style="grid-template-columns: repeat(auto-fill, 75px); place-content: start space-between; place-items: center;">
                             <div v-for="char in charData" class="overflow-hidden" style="width: 75px; height: 75px;">
-                                <char-icon :char="char"></char-icon>
+                                <char :char="char"></char>
                             </div>
                         </div>
                     </div>
@@ -74,11 +74,10 @@
                     </div>
                 </div>
             </div>
-            
         </div>
     </div>
 
-    <template id="char-icon-template">
+    <template id="char-template">
         <div class="d-flex align-items-center">
             <div class="position-relative p-1" :class="{ 'opacity-50': !isSelected }" @click="clickHandler" :title="char.nameEn">
                 <img class="object-fit-contain w-100 h-100" :src="charImgSrc" :alt="char.nameEn">
@@ -102,7 +101,7 @@
     <template id="gacha-pickUps-template">
         <div class="d-grid gap-1" style="grid-template-columns: repeat(auto-fill, var(--char-width)); place-content: start space-between; place-items: center;">
             <div v-for="char in pickUps" class="flex-shrink-0 overflow-hidden" style="width: var(--char-width); height: var(--char-width);">
-                <char-icon :char="char"></char-icon>
+                <char :char="char"></char>
             </div>
         </div>
     </template>
@@ -385,7 +384,7 @@
             })
 
             const groupedGachaData = computed(() => {
-                let groupedGachaData = gachaData.value.reduce((groupedGachaData, gacha) => {
+                let groupedGachaData = gachaData.value.toReversed().reduce((groupedGachaData, gacha) => {
                     const { nameEn } = gacha
                     const nameJa = tokenizer.value ? tokenizer.value.tokenize(gacha.nameJa).map(token => token.reading || token.surface_form).join("") : gacha.nameJa
                     const pickUps = gacha.pickUp.map(pickUp => charData.value.find(char => char.nameJa == pickUp.name) ?? { nameJa: pickUp.name })
@@ -399,13 +398,12 @@
                     if (found) {
                         const { key, gachas } = found
                         key.imgSrc = imgSrc
-                        gachas.push(gacha)
+                        gachas.splice(0, 0, gacha)
                     }
                     else groupedGachaData.push({ key: { nameEn, nameJa, pickUps, imgSrc }, gachas: [gacha] })
                     return groupedGachaData
                 }, [])
 
-                groupedGachaData.reverse()
                 return groupedGachaData
             })
 
@@ -480,7 +478,7 @@
                 clearSelectedCharNames
             }
         }
-    }).component('CharIcon', {
+    }).component('Char', {
         props: ['char'],
         setup(props) {
             const char = computed(() => props.char)
@@ -499,7 +497,7 @@
                 clickHandler
             }
         },
-        template: document.getElementById("char-icon-template")
+        template: document.getElementById("char-template")
     }).component('GachaPeriods', {
         props: ['gachas'],
         setup(props) {
