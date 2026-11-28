@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1/font/bootstrap-icons.min.css">
+
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap');
         body {
@@ -13,6 +15,23 @@
 </head>
 <body>
     <div id="app" class="container overflow-x-hidden">
+        <div class="modal fade" tabindex="-1" ref="preset-modal-div">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Preset Name</h5>
+                    </div>
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <input type="text" class="form-control" v-model="presetNameInput">
+                        <div class="d-flex gap-1">
+                            <button type="button" class="btn btn-primary" data-bs-dismiss="modal" @click="savePreset()">Save</button>
+                            <button v-if="selectedPresetIndex !== null" type="button" class="btn btn-danger" data-bs-dismiss="modal" @click="deletePreset()">Delete</button>
+                            <button type="button" class="btn btn-secondary ms-auto" data-bs-dismiss="modal">Close</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div class="d-flex flex-column gap-1 overflow-x-hidden">
             <div class="d-grid column-gap-3 row-gap-1" ref="upper-div">
                 <div style="grid-area: input-div">
@@ -28,6 +47,26 @@
                         <label v-for="order in orders" class="btn btn-outline-success" :class="{ active: checkedOrder == order }"> 
                             <input type="checkbox" class="btn-check" :true-value="order" :false-value="undefined" v-model="checkedOrder">{{order}} 
                         </label>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-outline-danger dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            {{selectedPresetIndex === null ? "Default" : presets[selectedPresetIndex]?.name}}
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" :class="{ active: selectedPresetIndex === null }" href="#" @click="changeSelectedPresetIndex(null)"><span>Default</span></a></li>
+                            <template v-for="(preset, index) in presets">
+                                <li>
+                                    <a class="dropdown-item" :class="{ active: selectedPresetIndex === index }" href="#">
+                                        <div class="d-grid align-items-center" style="grid-template-columns: 1fr max-content;">
+                                            <span style="grid-column: 1 / 2;" @click="changeSelectedPresetIndex(index)">{{preset.name}}</span>
+                                            <button class="btn btn-sm btn-link text-secondary p-1" style="grid-column: 2 / 3;" @click="showPresetModal(index)"><i class="bi bi-pencil"></i></button>
+                                        </div>
+                                    </a>
+                                </li>
+                            </template>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="#" @click="showPresetModal()"><i class="bi bi-plus-lg"></i></a></li>
+                        </ul>
                     </div>
                 </div>
                 <div style="grid-area: clear-div">
@@ -159,7 +198,9 @@
             const wikiData = ref([])
             const nameMapData = ref([])
 
-            const selectedCharNames = ref([])
+            const presetNameInput = ref()
+            const presets = ref([])
+            const selectedPresetIndex = ref(null)
 
             const searchInput = ref()
 
@@ -182,28 +223,93 @@
                 FirebaseDatabase.onValue(userDataDbRef, (snapshot) => {
                     const data = snapshot.val()
                     if (data) {
-                        selectedCharNames.value = data.selectedCharNames ?? []
+                        presets.value = data.presets ?? []
+                        selectedPresetIndex.value = data.selectedPresetIndex ?? null
                     }
                     resolve()
                 })
             })
-            function getCharSelected(char) {
-                return selectedCharNames.value.length == 0 || selectedCharNames.value.includes(char.nameJa)
+
+            const presetModalDivRef = useTemplateRef('preset-modal-div')
+            let presetModal = null
+            onMounted(() => {
+                presetModal = new bootstrap.Modal(presetModalDivRef.value)
+            })
+            function showPresetModal(index) {
+                if (index !== undefined) {
+                    selectedPresetIndex.value = index
+                    presetNameInput.value = presets.value[index]?.name
+                }
+                else {
+                    selectedPresetIndex.value = null
+                    presetNameInput.value = ""
+                }
+                FirebaseDatabase.update(userDataDbRef, {
+                    selectedPresetIndex: selectedPresetIndex.value
+                })
+                presetModal.show()
             }
-            function toggleCharSelected(char) {
-                if (char.nameJa) {
-                    if (selectedCharNames.value.includes(char.nameJa)) selectedCharNames.value = selectedCharNames.value.filter(name => name != char.nameJa)
-                    else selectedCharNames.value.push(char.nameJa)
+            function savePreset() {
+                const presetName = presetNameInput.value.trim()
+                if (presetName !== '') {
+                    if (selectedPresetIndex.value === null) {
+                        presets.value.push({ name: presetName, selectedCharNames: [] })
+                        selectedPresetIndex.value = presets.value.length - 1
+                    }
+                    else {
+                        presets.value[selectedPresetIndex.value].name = presetName
+                    }
                     FirebaseDatabase.update(userDataDbRef, {
-                        selectedCharNames: [...selectedCharNames.value]
+                        selectedPresetIndex: selectedPresetIndex.value,
+                        presets: [...presets.value]
                     })
                 }
             }
-            function clearSelectedCharNames() {
-                selectedCharNames.value = []
+            function deletePreset() {
+                if (selectedPresetIndex.value !== null) {
+                    presets.value.splice(selectedPresetIndex.value, 1)
+                    selectedPresetIndex.value = null
+                    FirebaseDatabase.update(userDataDbRef, {
+                        selectedPresetIndex: selectedPresetIndex.value,
+                        presets: [...presets.value]
+                    })
+                }
+            }
+            function changeSelectedPresetIndex(index) {
+                selectedPresetIndex.value = index
                 FirebaseDatabase.update(userDataDbRef, {
-                    selectedCharNames: [...selectedCharNames.value]
+                    selectedPresetIndex: selectedPresetIndex.value
                 })
+            }
+
+            function getCharSelected(char) {
+                if (selectedPresetIndex.value !== null) {
+                    const preset = presets.value[selectedPresetIndex.value]
+                    return !preset.selectedCharNames || preset.selectedCharNames.length == 0 || preset.selectedCharNames.includes(char.nameJa)
+                }
+                return true
+            }
+            function toggleCharSelected(char) {
+                if (char.nameJa) {
+                    if (selectedPresetIndex.value !== null) {
+                        const preset = presets.value[selectedPresetIndex.value]
+                        if (!preset.selectedCharNames) preset.selectedCharNames = []
+                        if (preset.selectedCharNames.includes(char.nameJa)) preset.selectedCharNames = preset.selectedCharNames.filter(name => name != char.nameJa)
+                        else preset.selectedCharNames.push(char.nameJa)
+                        FirebaseDatabase.update(userDataDbRef, {
+                            presets: [...presets.value]
+                        })
+                    }
+                }
+            }
+            function clearSelectedCharNames() {
+                if (selectedPresetIndex.value !== null) {
+                    const preset = presets.value[selectedPresetIndex.value]
+                    preset.selectedCharNames = []
+                    FirebaseDatabase.update(userDataDbRef, {
+                        presets: [...presets.value]
+                    })
+                }
             }
             provide('getCharSelected', getCharSelected)
             provide('toggleCharSelected', toggleCharSelected)
@@ -439,8 +545,11 @@
             const filteredGroupedGachaData = computed(() => {
                 let filteredGroupedGachaData = groupedGachaData.value
                 
-                if (selectedCharNames.value.length > 0) {
-                    filteredGroupedGachaData = filteredGroupedGachaData.filter(({ key }) => key.pickUps.some(char => selectedCharNames.value.includes(char.nameJa)))
+                if (selectedPresetIndex.value !== null) {
+                    const preset = presets.value[selectedPresetIndex.value]
+                    if (preset.selectedCharNames?.length > 0) {
+                        filteredGroupedGachaData = filteredGroupedGachaData.filter(({ key }) => key.pickUps.some(char => preset.selectedCharNames.includes(char.nameJa)))
+                    }
                 }
                 
                 return filteredGroupedGachaData
@@ -458,8 +567,8 @@
             const upperDivRef = useTemplateRef('upper-div')
             const upperDivResizeObserver = new ResizeObserver(entries => {
                 const upperDiv = upperDivRef.value
-                upperDiv.style = "grid-template: 'input-div btn-div . clear-div' / max-content max-content 1fr max-content" 
-                if (upperDiv.offsetWidth < upperDiv.scrollWidth) upperDiv.style = "grid-template: 'input-div . clear-div' 'btn-div btn-div btn-div' / max-content 1fr max-content"
+                upperDiv.style = "grid-template: 'input-div btn-div clear-div' / max-content 1fr max-content" 
+                if (upperDiv.offsetWidth < upperDiv.scrollWidth) upperDiv.style = "grid-template: 'input-div clear-div' 'btn-div btn-div' / 1fr max-content"
             })
             onMounted(() => {
                 gachasDivResizeObserver.observe(gachasDivRef.value)
@@ -471,8 +580,10 @@
             })
 
             return {
-                filteredGroupedCharData, filteredGroupedGachaData, isCardView, searchInput, availabilites, checkedAvailability, orders, checkedOrder,
-                clearSelectedCharNames
+                filteredGroupedCharData, filteredGroupedGachaData, isCardView,
+                searchInput, availabilites, checkedAvailability, orders, checkedOrder,
+                presets, selectedPresetIndex, presetNameInput,
+                showPresetModal, savePreset, deletePreset, changeSelectedPresetIndex, clearSelectedCharNames
             }
         }
     }).component('Char', {
