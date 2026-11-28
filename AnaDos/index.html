@@ -40,7 +40,7 @@
                 <div style="grid-area: input-div">
                     <input type="search" class="form-control" style="width: 15em;" v-model="searchInput">
                 </div>
-                <div class="d-flex column-gap-3 row-gap-1 flex-wrap" style="grid-area: btn-div">
+                <div class="d-flex column-gap-3 row-gap-1" style="grid-area: btn-div" ref="upper-buttons-div">
                     <div class="btn-group">
                         <label v-for="availability in availabilites" class="btn btn-outline-danger" :class="{ active: checkedAvailability == availability }"> 
                             <input type="checkbox" class="btn-check" :true-value="availability" :false-value="undefined" v-model="checkedAvailability">{{availability}} 
@@ -567,10 +567,16 @@
                 else isCardView.value = false
             })
             const upperDivRef = useTemplateRef('upper-div')
+            const upperButtonsDivRef = useTemplateRef('upper-buttons-div')
             const upperDivResizeObserver = new ResizeObserver(entries => {
                 const upperDiv = upperDivRef.value
-                upperDiv.style = "grid-template: 'input-div btn-div clear-div' / max-content 1fr max-content" 
-                if (upperDiv.offsetWidth < upperDiv.scrollWidth) upperDiv.style = "grid-template: 'input-div clear-div' 'btn-div btn-div' / 1fr max-content"
+                const upperButtonsDiv = upperButtonsDivRef.value
+                upperDiv.style = "grid-template: 'input-div btn-div clear-div' / max-content 1fr max-content"
+                upperButtonsDiv.classList.remove("flex-wrap")
+                if (upperDiv.offsetWidth < upperDiv.scrollWidth) {
+                    upperDiv.style = "grid-template: 'input-div clear-div' 'btn-div btn-div' / 1fr max-content"
+                    upperButtonsDiv.classList.add("flex-wrap")
+                }
             })
             onMounted(() => {
                 gachasDivResizeObserver.observe(gachasDivRef.value)
