@@ -35,85 +35,94 @@
                 </div>
             </div>
         </div>
-        <div class="d-flex flex-column gap-1 overflow-x-hidden">
-            <div class="d-grid column-gap-3 row-gap-1" ref="upper-div">
-                <div style="grid-area: input-div">
-                    <input type="search" class="form-control" style="width: 15em;" v-model="searchInput">
-                </div>
-                <div class="d-flex column-gap-3 row-gap-1" style="grid-area: btn-div" ref="upper-buttons-div">
-                    <div class="btn-group">
-                        <label v-for="availability in availabilites" class="btn btn-outline-danger" :class="{ active: checkedAvailability == availability }"> 
-                            <input type="checkbox" class="btn-check" :true-value="availability" :false-value="undefined" v-model="checkedAvailability">{{availability}} 
-                        </label>
-                    </div>
-                    <div class="btn-group">
-                        <label v-for="order in orders" class="btn btn-outline-success" :class="{ active: checkedOrder == order }"> 
-                            <input type="checkbox" class="btn-check" :true-value="order" :false-value="undefined" v-model="checkedOrder">{{order}} 
-                        </label>
-                    </div>
-                    <div class="btn-group">
-                        <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            {{selectedPresetIndex == null ? "Default" : presets[selectedPresetIndex]?.name}}
-                        </button>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" :class="{ active: selectedPresetIndex === null }" href="#" @click="changeSelectedPresetIndex(null)"><span>Default</span></a></li>
-                            <template v-for="(preset, index) in presets">
-                                <li>
-                                    <a class="dropdown-item" :class="{ active: selectedPresetIndex === index }" href="#">
-                                        <div class="d-grid align-items-center" style="grid-template-columns: 1fr max-content;">
-                                            <span style="grid-column: 1 / 2;" @click="changeSelectedPresetIndex(index)">{{preset.name}}</span>
-                                            <button class="btn btn-sm btn-link text-secondary p-1" style="grid-column: 2 / 3;" @click="showPresetModal(index)"><i class="bi bi-pencil"></i></button>
-                                        </div>
-                                    </a>
-                                </li>
-                            </template>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="#" @click="showPresetModal()"><i class="bi bi-plus-lg"></i></a></li>
-                        </ul>
-                    </div>
-                </div>
-                <div style="grid-area: clear-div">
-                    <button class="btn btn-secondary" @click="clearSelectedCharNames">Clear</button>
+        <div class="d-flex gap-1 flex-column">
+            <div class="d-flex gap-3">
+                <button class="btn btn-outline-dark" :class="{ active: isCharView }" @click="isCharView = !isCharView">Characters</button>
+                <div v-if="userDataReady" class="btn-group ms-auto">
+                    <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        {{selectedPresetIndex == null ? "Default" : presets[selectedPresetIndex]?.name}}
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" :class="{ active: selectedPresetIndex === null }" href="#" @click="changeSelectedPresetIndex(null)"><span>Default</span></a></li>
+                        <template v-for="(preset, index) in presets">
+                            <li>
+                                <a class="dropdown-item" :class="{ active: selectedPresetIndex === index }" href="#">
+                                    <div class="d-grid align-items-center" style="grid-template-columns: 1fr max-content;">
+                                        <span style="grid-column: 1 / 2;" @click="changeSelectedPresetIndex(index)">{{preset.name}}</span>
+                                        <button class="btn btn-sm btn-link text-secondary p-1" style="grid-column: 2 / 3;" @click="showPresetModal(index)"><i class="bi bi-pencil"></i></button>
+                                    </div>
+                                </a>
+                            </li>
+                        </template>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" @click="showPresetModal()"><i class="bi bi-plus-lg"></i></a></li>
+                    </ul>
                 </div>
             </div>
-            <div class="p-2 overflow-x-hidden overflow-y-scroll" style="height: 260px;">
-                <div class="list-group list-group-flush">
-                    <div v-for="{key, charData} in filteredGroupedCharData" class="list-group-item">
-                        <div v-if="key"><h6><span :class="{badge: key.color}" :style="{'background-color': key.color}">{{key.title}}</span></h6></div>
-                        <div class="d-grid gap-2" style="grid-template-columns: repeat(auto-fill, 75px); place-content: start space-between; place-items: center;">
-                            <div v-for="char in charData" class="overflow-hidden" style="width: 75px; height: 75px;">
-                                <char :char="char"></char>
-                            </div>
+            <div v-if="isCharView" class="d-flex flex-column gap-1 overflow-x-hidden">
+                <div class="d-grid column-gap-3 row-gap-1" ref="upper-div">
+                    <div style="grid-area: input-div">
+                        <input type="search" class="form-control" style="width: 15em;" v-model="searchInput">
+                    </div>
+                    <div class="d-flex column-gap-3 row-gap-1" style="grid-area: btn-div" ref="upper-buttons-div">
+                        <div class="btn-group">
+                            <label v-for="availability in availabilites" class="btn btn-outline-danger" :class="{ active: checkedAvailability == availability }"> 
+                                <input type="checkbox" class="btn-check" :true-value="availability" :false-value="undefined" v-model="checkedAvailability">{{availability}} 
+                            </label>
+                        </div>
+                        <div class="btn-group">
+                            <label v-for="order in orders" class="btn btn-outline-success" :class="{ active: checkedOrder == order }"> 
+                                <input type="checkbox" class="btn-check" :true-value="order" :false-value="undefined" v-model="checkedOrder">{{order}} 
+                            </label>
                         </div>
                     </div>
+                    <div style="grid-area: clear-div">
+                        <button class="btn btn-secondary" @click="clearSelectedCharNames">Clear</button>
+                    </div>
                 </div>
-            </div>
-        </div>
-        <div class="overflow-x-hidden position-relative" ref="gachas-div" style="--gacha-image-width: 400px; --gacha-period-width: 20em; --char-width: 100px;">
-            <div class="invisible position-absolute top-0 start-0 w-100 list-group list-group-flush">
-                <gacha-group :key_="{}" :gachas="[]" ref="gacha-group-temp"></gacha-group>
-            </div>
-            <div v-if="isCardView" style="--gacha-card-width: min(100%, max(var(--gacha-image-width), var(--gacha-period-width)));">
-                <div class="d-grid overflow-x-hidden p-2 gap-2" style="grid-template-columns: repeat(auto-fill, minmax(var(--gacha-card-width), 1fr)); place-content: start space-between; place-items: stretch center;">
-                    <template v-for="{key, gachas} in filteredGroupedGachaData">
-                        <div class="card" style="width: var(--gacha-card-width);">
-                            <img class="card-img-top" :src="key.imgSrc" style="max-width: 100%;">
-                            <div class="card-body">
-                                <h5 class="card-title">{{key.nameEn}}</h5>
-                                <gacha-periods :gachas="gachas"></gacha-periods>
-                            </div>
-                            <div class="card-body">
-                                <gacha-pickUps :pickUps="key.pickUps"></gacha-pickUps>
-                            </div>
+                <div class="p-2 overflow-x-hidden" style="--char-width: 100px;">
+                    <div v-if="filteredGroupedCharData.length == 1 && filteredGroupedCharData[0].key == null" class="d-flex flex-column gap-2">
+                        <chars-grid :chars="filteredGroupedCharData[0].charData"></chars-grid>
+                    </div>
+                    <div v-else class="list-group list-group-flush">
+                        <div v-for="{key, charData} in filteredGroupedCharData" class="list-group-item">
+                            <div v-if="key"><h6><span :class="{badge: key.color}" :style="{'background-color': key.color}">{{key.title}}</span></h6></div>
+                            <chars-grid :chars="charData"></chars-grid>
                         </div>
-                    </template>
+                    </div>
                 </div>
             </div>
             <div v-else>
-                <div class="list-group list-group-flush">
-                    <template v-for="{key, gachas} in filteredGroupedGachaData">
-                        <gacha-group :key_="key" :gachas="gachas"></gacha-group>
-                    </template>
+                <div class="p-2 overflow-x-hidden overflow-y-scroll" style="height: 160px;">
+                    <chars-grid :chars="selectedCharData" class="gap-2" style="--char-width: 75px;"></chars-grid>
+                </div>
+                <div class="overflow-x-hidden position-relative" ref="gachas-div" style="--gacha-image-width: 400px; --gacha-period-width: 20em; --char-width: 100px;">
+                    <div class="invisible position-absolute top-0 start-0 w-100 list-group list-group-flush">
+                        <gacha-group :key_="{}" :gachas="[]" ref="gacha-group-temp"></gacha-group>
+                    </div>
+                    <div v-if="isCardView" style="--gacha-card-width: min(100%, max(var(--gacha-image-width), var(--gacha-period-width)));">
+                        <div class="d-grid overflow-x-hidden p-2 gap-2" style="grid-template-columns: repeat(auto-fill, minmax(var(--gacha-card-width), 1fr)); place-content: start space-between; place-items: stretch center;">
+                            <template v-for="{key, gachas} in filteredGroupedGachaData">
+                                <div class="card" style="width: var(--gacha-card-width);">
+                                    <img class="card-img-top" :src="key.imgSrc" style="max-width: 100%;">
+                                    <div class="card-body">
+                                        <h5 class="card-title">{{key.nameEn}}</h5>
+                                        <gacha-periods :gachas="gachas"></gacha-periods>
+                                    </div>
+                                    <div class="card-body">
+                                        <chars-grid :chars="key.pickUps"></chars-grid>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                    <div v-else>
+                        <div class="list-group list-group-flush">
+                            <template v-for="{key, gachas} in filteredGroupedGachaData">
+                                <gacha-group :key_="key" :gachas="gachas"></gacha-group>
+                            </template>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -140,7 +149,7 @@
                 <div class="d-flex flex-row gap-1">
                     <img class="object-fit-contain h-100 flex-shrink-0" :src="key.imgSrc" style="width: var(--gacha-image-width);">
                     <gacha-periods :gachas="gachas" class="flex-shrink-0" style="width: var(--gacha-period-width);"></gacha-periods>
-                    <gacha-pickUps :pickUps="key.pickUps" class="flex-grow-1" ref="gacha-pickUps"></gacha-pickUps>
+                    <chars-grid :chars="key.pickUps" class="flex-grow-1" ref="chars-grid"></chars-grid>
                 </div>
             </div>
         </div>
@@ -152,9 +161,9 @@
             </div>
         </div>
     </template>
-    <template id="gacha-pickUps-template">
-        <div class="d-grid gap-1" style="grid-template-columns: repeat(auto-fill, var(--char-width)); place-content: start space-between; place-items: center;" ref="gacha-pickUps-div">
-            <div v-for="char in pickUps" class="flex-shrink-0 overflow-hidden" style="width: var(--char-width); height: var(--char-width);">
+    <template id="chars-grid-template">
+        <div class="d-grid gap-1" style="--char-width: 100px; grid-template-columns: repeat(auto-fill, var(--char-width)); place-content: start space-between; place-items: center;" ref="chars-grid-div">
+            <div v-for="char in chars" class="flex-shrink-0 overflow-hidden" style="width: var(--char-width); height: var(--char-width);">
                 <char :char="char"></char>
             </div>
         </div>
@@ -201,16 +210,16 @@
             const wikiData = ref([])
             const nameMapData = ref([])
 
+            const userDataReady = ref()
             const presetNameInput = ref()
             const presets = ref([])
             const selectedPresetIndex = ref(null)
             const editingPresetIndex = ref(null)
 
+            const isCharView = ref()
             const searchInput = ref()
-
             const availabilites = ["Limited", "Standard"]
             const checkedAvailability = ref()
-
             const orders = ["Rarity", "Tier"]
             const checkedOrder = ref()
 
@@ -230,14 +239,15 @@
                         presets.value = data.presets ?? []
                         selectedPresetIndex.value = data.selectedPresetIndex ?? null
                     }
+                    userDataReady.value = true
                     resolve()
                 })
             })
 
             const presetModalDivRef = useTemplateRef('preset-modal-div')
             let presetModal = null
-            onMounted(() => {
-                presetModal = new bootstrap.Modal(presetModalDivRef.value)
+            watch(presetModalDivRef, (newValue) => {
+                if (newValue) presetModal = new bootstrap.Modal(newValue)
             })
             function showPresetModal(index) {
                 if (index == null) {
@@ -251,37 +261,43 @@
                 presetModal.show()
             }
             function savePreset() {
-                const presetName = presetNameInput.value.trim()
-                if (presetName != '') {
-                    if (editingPresetIndex.value == null) {
-                        presets.value.push({ name: presetName, selectedCharNames: [] })
-                        selectedPresetIndex.value = presets.value.length - 1
+                if (userDataReady.value) {
+                    const presetName = presetNameInput.value.trim()
+                    if (presetName != '') {
+                        if (editingPresetIndex.value == null) {
+                            presets.value.push({ name: presetName, selectedCharNames: [] })
+                            selectedPresetIndex.value = presets.value.length - 1
+                        }
+                        else {
+                            presets.value[editingPresetIndex.value].name = presetName
+                            selectedPresetIndex.value = editingPresetIndex.value
+                        }
+                        FirebaseDatabase.update(userDataDbRef, {
+                            selectedPresetIndex: selectedPresetIndex.value,
+                            presets: [...presets.value]
+                        })
                     }
-                    else {
-                        presets.value[editingPresetIndex.value].name = presetName
-                        selectedPresetIndex.value = editingPresetIndex.value
-                    }
-                    FirebaseDatabase.update(userDataDbRef, {
-                        selectedPresetIndex: selectedPresetIndex.value,
-                        presets: [...presets.value]
-                    })
                 }
             }
             function deletePreset() {
-                if (editingPresetIndex.value != null) {
-                    presets.value.splice(editingPresetIndex.value, 1)
-                    selectedPresetIndex.value = null
-                    FirebaseDatabase.update(userDataDbRef, {
-                        selectedPresetIndex: selectedPresetIndex.value,
-                        presets: [...presets.value]
-                    })
+                if (userDataReady.value) {
+                    if (editingPresetIndex.value != null) {
+                        presets.value.splice(editingPresetIndex.value, 1)
+                        selectedPresetIndex.value = null
+                        FirebaseDatabase.update(userDataDbRef, {
+                            selectedPresetIndex: selectedPresetIndex.value,
+                            presets: [...presets.value]
+                        })
+                    }
                 }
             }
             function changeSelectedPresetIndex(index) {
-                selectedPresetIndex.value = index
-                FirebaseDatabase.update(userDataDbRef, {
-                    selectedPresetIndex: selectedPresetIndex.value
-                })
+                if (userDataReady.value) {
+                    selectedPresetIndex.value = index
+                    FirebaseDatabase.update(userDataDbRef, {
+                        selectedPresetIndex: selectedPresetIndex.value
+                    })
+                }
             }
 
             function getCharSelected(char) {
@@ -293,24 +309,30 @@
             }
             function toggleCharSelected(char) {
                 if (char.nameJa) {
-                    if (selectedPresetIndex.value != null) {
-                        const preset = presets.value[selectedPresetIndex.value]
-                        if (!preset.selectedCharNames) preset.selectedCharNames = []
-                        if (preset.selectedCharNames.includes(char.nameJa)) preset.selectedCharNames = preset.selectedCharNames.filter(name => name != char.nameJa)
-                        else preset.selectedCharNames.push(char.nameJa)
-                        FirebaseDatabase.update(userDataDbRef, {
-                            presets: [...presets.value]
-                        })
+                    if (userDataReady.value) {
+                        if (isCharView.value) {
+                            if (selectedPresetIndex.value != null) {
+                                const preset = presets.value[selectedPresetIndex.value]
+                                if (!preset.selectedCharNames) preset.selectedCharNames = []
+                                if (preset.selectedCharNames.includes(char.nameJa)) preset.selectedCharNames = preset.selectedCharNames.filter(name => name != char.nameJa)
+                                else preset.selectedCharNames.push(char.nameJa)
+                                FirebaseDatabase.update(userDataDbRef, {
+                                    presets: [...presets.value]
+                                })
+                            }
+                        }
                     }
                 }
             }
             function clearSelectedCharNames() {
-                if (selectedPresetIndex.value != null) {
-                    const preset = presets.value[selectedPresetIndex.value]
-                    preset.selectedCharNames = []
-                    FirebaseDatabase.update(userDataDbRef, {
-                        presets: [...presets.value]
-                    })
+                if (userDataReady.value) {
+                    if (selectedPresetIndex.value != null) {
+                        const preset = presets.value[selectedPresetIndex.value]
+                        preset.selectedCharNames = []
+                        FirebaseDatabase.update(userDataDbRef, {
+                            presets: [...presets.value]
+                        })
+                    }
                 }
             }
             provide('getCharSelected', getCharSelected)
@@ -471,7 +493,7 @@
 
                 switch(checkedOrder.value) {
                     case "Rarity": {
-                        groupedCharData = [...Map.groupBy(tempCharData, ({ rarity }) => rarity)].map(([rarity, value]) => ({ key: { title: rarity, color: RARITY_COLORS[rarity] }, charData: value }))
+                        groupedCharData = [...Map.groupBy(tempCharData, ({ rarity }) => rarity)].map(([rarity, charData]) => ({ key: { title: rarity, color: RARITY_COLORS[rarity] }, charData }))
                         groupedCharData.sort((a, b) => b.key.title - a.key.title)
                         groupedCharData.forEach(a => a.key.title = '☆' + a.key.title)
                         break
@@ -488,7 +510,7 @@
                                     const wiki = wikiData.value.find(wiki => wiki.fsChar == fsChar)
                                     if (wiki) return { nameEn: wiki.docChar + '\n' + wiki.charName + '\n' + wiki.charTitle }
                                 }
-                                return { nameEn: char }
+                                return { nameEn: fsChar }
                             })
                             return { key: { title }, charData }
                         })
@@ -557,12 +579,16 @@
                 return filteredGroupedGachaData
             })
 
+            const selectedCharData = computed(() => {
+                return charData.value.toReversed().filter(char => getCharSelected(char))
+            })
+
             const isCardView = ref()
             const gachasDivRef = useTemplateRef('gachas-div')
             const gachaGroupTempRef = useTemplateRef('gacha-group-temp')
             const gachasDivResizeObserver = new ResizeObserver(entries => {
-                const gachaPickUpsStyle = getComputedStyle(gachaGroupTempRef.value.gachaPickUpsRef.gachaPickUpsDivRef)
-                const columnCount = gachaPickUpsStyle.gridTemplateColumns.split(" ").length
+                const charsGridStyle = getComputedStyle(gachaGroupTempRef.value.charsGridRef.charsGridDivRef)
+                const columnCount = charsGridStyle.gridTemplateColumns.split(" ").length
                 if (columnCount < 3) isCardView.value = true
                 else isCardView.value = false
             })
@@ -578,19 +604,19 @@
                     upperButtonsDiv.classList.add("flex-wrap")
                 }
             })
-            onMounted(() => {
-                gachasDivResizeObserver.observe(gachasDivRef.value)
-                upperDivResizeObserver.observe(upperDivRef.value)
+            watch(upperDivRef, (newValue, oldValue) => {
+                if (newValue) upperDivResizeObserver.observe(newValue)
+                if (oldValue) upperDivResizeObserver.disconnect()
             })
-            onUnmounted(() => {
-                gachasDivResizeObserver.disconnect()
-                upperDivResizeObserver.disconnect()
+            watch(gachasDivRef, (newValue, oldValue) => {
+                if (newValue) gachasDivResizeObserver.observe(newValue)
+                if (oldValue) gachasDivResizeObserver.disconnect()
             })
 
             return {
-                filteredGroupedCharData, filteredGroupedGachaData, isCardView,
-                searchInput, availabilites, checkedAvailability, orders, checkedOrder,
-                presets, selectedPresetIndex, editingPresetIndex, presetNameInput,
+                filteredGroupedCharData, filteredGroupedGachaData, selectedCharData, isCardView,
+                isCharView, searchInput, availabilites, checkedAvailability, orders, checkedOrder,
+                userDataReady, presets, selectedPresetIndex, editingPresetIndex, presetNameInput,
                 showPresetModal, savePreset, deletePreset, changeSelectedPresetIndex, clearSelectedCharNames
             }
         }
@@ -619,9 +645,9 @@
         setup(props) {
             const key = computed(() => props.key_)
             const gachas = computed(() => props.gachas)
-            const gachaPickUpsRef = useTemplateRef('gacha-pickUps')
+            const charsGridRef = useTemplateRef('chars-grid')
             return {
-                key, gachas, gachaPickUpsRef
+                key, gachas, charsGridRef
             }
         },
         template: document.getElementById("gacha-group-template")
@@ -640,16 +666,16 @@
             }
         },
         template: document.getElementById("gacha-periods-template")
-    }).component('GachaPickups', {
-        props: ['pickups'],
+    }).component('CharsGrid', {
+        props: ['chars'],
         setup(props) {
-            const pickUps = computed(() => props.pickups)
-            const gachaPickUpsDivRef = useTemplateRef('gacha-pickUps-div')
+            const chars = computed(() => props.chars)
+            const charsGridDivRef = useTemplateRef('chars-grid-div')
             return {
-                pickUps, gachaPickUpsDivRef
+                chars, charsGridDivRef
             }
         },
-        template: document.getElementById("gacha-pickUps-template")
+        template: document.getElementById("chars-grid-template")
     }).mount('#app')
 </script>
 </body>
