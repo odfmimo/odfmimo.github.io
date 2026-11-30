@@ -306,10 +306,9 @@
                     selectedCharNames = preset.selectedCharNames
                 }
                 else selectedCharNames = tempSelectedCharNames.value
-                if (selectedCharNames?.length >= 1) return selectedCharNames
+                if (selectedCharNames?.length > 0) return selectedCharNames
                 else return charData.value.map(char => char.nameJa)
             })
-            
             function getCharSelected(char) {
                 return selectedCharNames.value.includes(char.nameJa)
             }
@@ -317,7 +316,11 @@
                 if (char.nameJa) {
                     if (userDataReady.value) {
                         if (isCharView.value) {
-                            if (selectedPresetIndex.value != null) {
+                            if (selectedPresetIndex.value == null) {
+                                if (tempSelectedCharNames.value.includes(char.nameJa)) tempSelectedCharNames.value = tempSelectedCharNames.value.filter(name => name != char.nameJa)
+                                else tempSelectedCharNames.value.push(char.nameJa)
+                            }
+                            else {
                                 const preset = presets.value[selectedPresetIndex.value]
                                 if (!preset.selectedCharNames) preset.selectedCharNames = []
                                 if (preset.selectedCharNames.includes(char.nameJa)) preset.selectedCharNames = preset.selectedCharNames.filter(name => name != char.nameJa)
@@ -332,7 +335,10 @@
             }
             function clearSelectedCharNames() {
                 if (userDataReady.value) {
-                    if (selectedPresetIndex.value != null) {
+                    if (selectedPresetIndex.value == null) {
+                        tempSelectedCharNames.value = []
+                    }
+                    else {
                         const preset = presets.value[selectedPresetIndex.value]
                         preset.selectedCharNames = []
                         FirebaseDatabase.update(userDataDbRef, {
@@ -574,16 +580,7 @@
             })
 
             const filteredGroupedGachaData = computed(() => {
-                let filteredGroupedGachaData = groupedGachaData.value
-                
-                if (selectedPresetIndex.value != null) {
-                    const preset = presets.value[selectedPresetIndex.value]
-                    if (preset.selectedCharNames?.length > 0) {
-                        filteredGroupedGachaData = filteredGroupedGachaData.filter(({ key }) => key.pickUps.some(char => preset.selectedCharNames.includes(char.nameJa)))
-                    }
-                }
-                
-                return filteredGroupedGachaData
+                return groupedGachaData.value.filter(({ key }) => key.pickUps.some(char => getCharSelected(char)))
             })
 
             const selectedCharData = computed(() => {
