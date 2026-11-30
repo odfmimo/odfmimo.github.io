@@ -65,15 +65,9 @@
             <div v-if="isCharView" class="d-flex flex-column gap-1 overflow-x-hidden">
                 <div class="d-grid column-gap-3 row-gap-1" ref="upper-div">
                     <div style="grid-area: input-div">
-                        <input type="search" class="form-control" style="width: 15em;" v-model="searchInput">
+                        <input type="search" class="form-control shadow-none" style="width: 15em;" v-model="searchInput">
                     </div>
                     <div class="d-flex column-gap-3 row-gap-1" style="grid-area: btn-div" ref="upper-buttons-div">
-                        <div class="btn-group">
-                            <template v-for="(order, index) in ['Rarity', 'Tier']">
-                                <input :id="`input-order-${index}`" type="checkbox" class="btn-check" :true-value="order" :false-value="undefined" v-model="checkedOrder">
-                                <label :for="`input-order-${index}`" class="btn btn-outline-success">{{order}}</label>
-                            </template>
-                        </div>
                         <div class="btn-group">
                             <template v-for="(availability, index) in ['Limited', 'Standard']">
                                 <input :id="`input-availability-${index}`" type="checkbox" class="btn-check" :true-value="availability" :false-value="undefined" v-model="checkedAvailability">
@@ -87,8 +81,13 @@
                             </template>
                         </div>
                     </div>
-                    <div style="grid-area: clear-div">
-                        <button class="btn btn-secondary" @click="clearSelectedCharNames">Clear</button>
+                    <div style="grid-area: order-div">
+                        <div class="btn-group">
+                            <template v-for="(order, index) in ['Rarity', 'Tier']">
+                                <input :id="`input-order-${index}`" type="checkbox" class="btn-check" :true-value="order" :false-value="undefined" v-model="checkedOrder">
+                                <label :for="`input-order-${index}`" class="btn btn-outline-success">{{order}}</label>
+                            </template>
+                        </div>
                     </div>
                 </div>
                 <div class="p-2 overflow-x-hidden" style="--char-width: 100px;">
@@ -597,10 +596,13 @@
             const upperDivResizeObserver = new ResizeObserver(entries => {
                 const upperDiv = upperDivRef.value
                 const upperButtonsDiv = upperButtonsDivRef.value
-                upperDiv.style = "grid-template: 'input-div btn-div clear-div' / max-content 1fr max-content"
+                upperDiv.style = "grid-template: 'input-div btn-div order-div' / max-content 1fr max-content"
                 upperButtonsDiv.classList.remove("flex-wrap")
                 if (upperDiv.offsetWidth < upperDiv.scrollWidth) {
-                    upperDiv.style = "grid-template: 'input-div clear-div' 'btn-div btn-div' / 1fr max-content"
+                    upperDiv.style = "grid-template: 'input-div btn-div' 'order-div order-div' / max-content max-content"
+                }
+                if (upperDiv.offsetWidth < upperDiv.scrollWidth) {
+                    upperDiv.style = "grid-template: 'input-div' 'btn-div' 'order-div' / 1fr"
                     upperButtonsDiv.classList.add("flex-wrap")
                 }
             })
