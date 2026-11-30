@@ -67,7 +67,7 @@
                     <div style="grid-area: input-div">
                         <input type="search" class="form-control shadow-none" style="width: 15em;" v-model="searchInput">
                     </div>
-                    <div class="d-flex column-gap-3 row-gap-1" style="grid-area: btn-div" ref="upper-buttons-div">
+                    <div class="d-flex column-gap-3 row-gap-1" style="grid-area: filter-div" ref="upper-buttons-div">
                         <div class="btn-group">
                             <template v-for="(availability, index) in ['Limited', 'Standard']">
                                 <input :id="`input-availability-${index}`" type="checkbox" class="btn-check" :true-value="availability" :false-value="undefined" v-model="checkedAvailability">
@@ -139,8 +139,8 @@
     </div>
 
     <template id="char-template">
-        <div class="d-flex align-items-center">
-            <div class="position-relative p-1" :class="{ 'opacity-50': !isSelected }" @click="clickHandler" :title="char.nameEn">
+        <div class="d-flex align-items-center justify-content-center">
+            <div class="position-relative p-1 w-100 h-100" :class="{ 'opacity-50': !isSelected }" @click="clickHandler" :title="char.nameEn">
                 <img class="object-fit-contain w-100 h-100" :src="charImgSrc" :alt="char.nameEn">
                 <span v-if="rarityColor" class="position-absolute top-0 start-0 badge" style="font-size: 0.5rem;" :style="`background-color: ${rarityColor};`">☆{{char.rarity}}</span>
                 <span v-if="classImgSrc" class="position-absolute top-0 end-0 badge rounded-pill text-bg-secondary" style="font-size: 0.5rem;">
@@ -491,7 +491,7 @@
 
                 switch(checkedOrder.value) {
                     case "Rarity": {
-                        groupedCharData = [...Map.groupBy(tempCharData, ({ rarity }) => rarity)].map(([rarity, charData]) => ({ key: { title: rarity, color: RARITY_COLORS[rarity] }, charData }))
+                        groupedCharData = [...Map.groupBy(tempCharData, ({ rarity }) => rarity > 6 ? 0 : rarity)].map(([rarity, charData]) => ({ key: { title: rarity, color: RARITY_COLORS[rarity] }, charData }))
                         groupedCharData.sort((a, b) => b.key.title - a.key.title)
                         groupedCharData.forEach(a => a.key.title = '☆' + a.key.title)
                         break
@@ -596,13 +596,13 @@
             const upperDivResizeObserver = new ResizeObserver(entries => {
                 const upperDiv = upperDivRef.value
                 const upperButtonsDiv = upperButtonsDivRef.value
-                upperDiv.style = "grid-template: 'input-div btn-div order-div' / max-content 1fr max-content"
+                upperDiv.style = "grid-template: 'input-div filter-div order-div' / max-content 1fr max-content"
                 upperButtonsDiv.classList.remove("flex-wrap")
                 if (upperDiv.offsetWidth < upperDiv.scrollWidth) {
-                    upperDiv.style = "grid-template: 'input-div btn-div' 'order-div order-div' / max-content max-content"
+                    upperDiv.style = "grid-template: 'input-div filter-div' 'order-div order-div' / max-content max-content"
                 }
                 if (upperDiv.offsetWidth < upperDiv.scrollWidth) {
-                    upperDiv.style = "grid-template: 'input-div' 'btn-div' 'order-div' / 1fr"
+                    upperDiv.style = "grid-template: 'input-div' 'filter-div' 'order-div' / 1fr"
                     upperButtonsDiv.classList.add("flex-wrap")
                 }
             })
@@ -631,7 +631,7 @@
 
             const charImgSrc = computed(() => char.value.image ? new URL(char.value.image, CHAR_IMG_DIR) : null)
             const classImgSrc = computed(() => char.value.class ? new URL(char.value.class + '.png', CLASS_IMG_DIR) : null)
-            const rarityColor = computed(() => char.value.rarity ? RARITY_COLORS[char.value.rarity] : null)
+            const rarityColor = computed(() => char.value.rarity != null ? RARITY_COLORS[char.value.rarity] : null)
             const isSelected = computed(() => getCharSelected(char.value))
             function clickHandler(event) {
                 toggleCharSelected(char.value)
