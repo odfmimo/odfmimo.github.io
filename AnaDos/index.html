@@ -18,14 +18,14 @@
 </head>
 <body>
     <div id="app" class="container overflow-x-hidden" v-cloak>
-        <div class="modal fade" tabindex="-1" ref="preset-modal-div">
+        <div class="modal" tabindex="-1" ref="preset-modal-div">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content">
                     <div class="modal-header">
                         <h5 class="modal-title">Preset Name</h5>
                     </div>
                     <div class="modal-body d-flex flex-column gap-3">
-                        <input type="text" class="form-control" v-model="presetNameInput">
+                        <input type="text" class="form-control" v-model="editingPresetNameInput">
                         <div class="d-flex gap-1">
                             <button type="button" class="btn btn-primary" data-bs-dismiss="modal" @click="savePreset()">Save</button>
                             <button v-if="editingPresetIndex != null" type="button" class="btn btn-danger" data-bs-dismiss="modal" @click="deletePreset()">Delete</button>
@@ -37,19 +37,22 @@
         </div>
         <div class="d-flex gap-1 flex-column">
             <div class="d-flex gap-3">
-                <button class="btn btn-outline-dark" :class="{ active: isCharView }" @click="isCharView = !isCharView">Characters</button>
+                <div>
+                    <input type="checkbox" class="btn-check" id="input-char-view" v-model="isCharView">
+                    <label class="btn btn-outline-danger" for="input-char-view">Characters</label>
+                </div>
                 <div v-if="userDataReady" class="btn-group ms-auto">
-                    <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         {{selectedPresetIndex == null ? "Default" : presets[selectedPresetIndex]?.name}}
                     </button>
                     <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" :class="{ active: selectedPresetIndex === null }" href="#" @click="changeSelectedPresetIndex(null)"><span>Default</span></a></li>
+                        <li><a class="dropdown-item" :class="{ active: selectedPresetIndex === null }" href="#" @click="selectedPresetIndex = null"><span>Default</span></a></li>
                         <template v-for="(preset, index) in presets">
                             <li>
                                 <a class="dropdown-item" :class="{ active: selectedPresetIndex === index }" href="#">
                                     <div class="d-grid align-items-center" style="grid-template-columns: 1fr max-content;">
-                                        <span style="grid-column: 1 / 2;" @click="changeSelectedPresetIndex(index)">{{preset.name}}</span>
-                                        <button class="btn btn-sm btn-link text-secondary p-1" style="grid-column: 2 / 3;" @click="showPresetModal(index)"><i class="bi bi-pencil"></i></button>
+                                        <span style="grid-column: 1 / 2;" @click="selectedPresetIndex = index">{{preset.name}}</span>
+                                        <button class="btn btn-sm btn-link text-secondary p-1" style="grid-column: 2 / 3;" @click="showPresetModal(index)"><i class="bi bi-three-dots"></i></button>
                                     </div>
                                 </a>
                             </li>
@@ -66,14 +69,22 @@
                     </div>
                     <div class="d-flex column-gap-3 row-gap-1" style="grid-area: btn-div" ref="upper-buttons-div">
                         <div class="btn-group">
-                            <label v-for="availability in availabilites" class="btn btn-outline-secondary" :class="{ active: checkedAvailability == availability }"> 
-                                <input type="checkbox" class="btn-check" :true-value="availability" :false-value="undefined" v-model="checkedAvailability">{{availability}} 
-                            </label>
+                            <template v-for="(order, index) in ['Rarity', 'Tier']">
+                                <input :id="`input-order-${index}`" type="checkbox" class="btn-check" :true-value="order" :false-value="undefined" v-model="checkedOrder">
+                                <label :for="`input-order-${index}`" class="btn btn-outline-success">{{order}}</label>
+                            </template>
                         </div>
                         <div class="btn-group">
-                            <label v-for="order in orders" class="btn btn-outline-secondary" :class="{ active: checkedOrder == order }"> 
-                                <input type="checkbox" class="btn-check" :true-value="order" :false-value="undefined" v-model="checkedOrder">{{order}} 
-                            </label>
+                            <template v-for="(availability, index) in ['Limited', 'Standard']">
+                                <input :id="`input-availability-${index}`" type="checkbox" class="btn-check" :true-value="availability" :false-value="undefined" v-model="checkedAvailability">
+                                <label :for="`input-availability-${index}`" class="btn btn-outline-secondary">{{availability}}</label>
+                            </template>
+                        </div>
+                        <div class="btn-group">
+                            <template v-for="(selected, index) in ['Selected']">
+                                <input :id="`input-selected-${index}`" type="checkbox" class="btn-check" :true-value="selected" :false-value="undefined" v-model="checkedSelected">
+                                <label :for="`input-selected-${index}`" class="btn btn-outline-secondary">{{selected}}</label>
+                            </template>
                         </div>
                     </div>
                     <div style="grid-area: clear-div">
@@ -85,7 +96,7 @@
                         <chars-grid :chars="filteredGroupedCharData[0].charData"></chars-grid>
                     </div>
                     <div v-else class="list-group list-group-flush">
-                        <div v-for="{key, charData} in filteredGroupedCharData" class="list-group-item">
+                        <div v-for="{key, charData} in filteredGroupedCharData" class="list-group-item" style="padding-left: 0; padding-right: 0;">
                             <div v-if="key"><h6><span :class="{badge: key.color}" :style="{'background-color': key.color}">{{key.title}}</span></h6></div>
                             <chars-grid :chars="charData"></chars-grid>
                         </div>
@@ -211,17 +222,16 @@
             const nameMapData = ref([])
 
             const userDataReady = ref()
-            const presetNameInput = ref()
             const presets = ref([])
             const selectedPresetIndex = ref(null)
             const editingPresetIndex = ref(null)
+            const editingPresetNameInput = ref()
 
             const isCharView = ref()
             const searchInput = ref()
-            const availabilites = ["Limited", "Standard"]
             const checkedAvailability = ref()
-            const orders = ["Rarity", "Tier"]
             const checkedOrder = ref()
+            const checkedSelected = ref()
 
             const tokenizer = shallowRef()
 
@@ -237,7 +247,6 @@
                     const data = snapshot.val()
                     if (data) {
                         presets.value = data.presets ?? []
-                        selectedPresetIndex.value = data.selectedPresetIndex ?? null
                     }
                     userDataReady.value = true
                     resolve()
@@ -252,17 +261,17 @@
             function showPresetModal(index) {
                 if (index == null) {
                     editingPresetIndex.value = null
-                    presetNameInput.value = ""
+                    editingPresetNameInput.value = ""
                 }
                 else {
                     editingPresetIndex.value = index
-                    presetNameInput.value = presets.value[index]?.name
+                    editingPresetNameInput.value = presets.value[index]?.name
                 }
                 presetModal.show()
             }
             function savePreset() {
                 if (userDataReady.value) {
-                    const presetName = presetNameInput.value.trim()
+                    const presetName = editingPresetNameInput.value.trim()
                     if (presetName != '') {
                         if (editingPresetIndex.value == null) {
                             presets.value.push({ name: presetName, selectedCharNames: [] })
@@ -273,7 +282,6 @@
                             selectedPresetIndex.value = editingPresetIndex.value
                         }
                         FirebaseDatabase.update(userDataDbRef, {
-                            selectedPresetIndex: selectedPresetIndex.value,
                             presets: [...presets.value]
                         })
                     }
@@ -285,18 +293,9 @@
                         presets.value.splice(editingPresetIndex.value, 1)
                         selectedPresetIndex.value = null
                         FirebaseDatabase.update(userDataDbRef, {
-                            selectedPresetIndex: selectedPresetIndex.value,
                             presets: [...presets.value]
                         })
                     }
-                }
-            }
-            function changeSelectedPresetIndex(index) {
-                if (userDataReady.value) {
-                    selectedPresetIndex.value = index
-                    FirebaseDatabase.update(userDataDbRef, {
-                        selectedPresetIndex: selectedPresetIndex.value
-                    })
                 }
             }
 
@@ -560,6 +559,7 @@
                             charData = charData.filter(char => !char.limited)
                             break
                     }
+                    if (checkedSelected.value == "Selected") charData = charData.filter(char => getCharSelected(char))
                     return { key, charData }
                 })
                 filteredGroupedCharData = filteredGroupedCharData.filter(({ charData }) => charData.length > 0)
@@ -615,9 +615,9 @@
 
             return {
                 filteredGroupedCharData, filteredGroupedGachaData, selectedCharData, isCardView,
-                isCharView, searchInput, availabilites, checkedAvailability, orders, checkedOrder,
-                userDataReady, presets, selectedPresetIndex, editingPresetIndex, presetNameInput,
-                showPresetModal, savePreset, deletePreset, changeSelectedPresetIndex, clearSelectedCharNames
+                isCharView, searchInput, checkedAvailability, checkedOrder, checkedSelected,
+                userDataReady, presets, selectedPresetIndex, editingPresetIndex, editingPresetNameInput,
+                showPresetModal, savePreset, deletePreset, clearSelectedCharNames
             }
         }
     }).component('Char', {
