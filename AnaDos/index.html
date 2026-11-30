@@ -305,13 +305,13 @@
                     const preset = presets.value[selectedPresetIndex.value]
                     selectedCharNames = preset.selectedCharNames
                 }
-                else selectedCharNames = tempSelectedCharNames
+                else selectedCharNames = tempSelectedCharNames.value
                 if (selectedCharNames?.length >= 1) return selectedCharNames
                 else return charData.value.map(char => char.nameJa)
             })
             
             function getCharSelected(char) {
-                return selectedCharNames.includes(char.nameJa)
+                return selectedCharNames.value.includes(char.nameJa)
             }
             function toggleCharSelected(char) {
                 if (char.nameJa) {
