@@ -225,6 +225,7 @@
             const selectedPresetIndex = ref(null)
             const editingPresetIndex = ref(null)
             const editingPresetNameInput = ref()
+            const tempSelectedCharNames = ref([])
 
             const isCharView = ref()
             const searchInput = ref()
@@ -298,12 +299,19 @@
                 }
             }
 
-            function getCharSelected(char) {
+            const selectedCharNames = computed(() => {
+                let selectedCharNames
                 if (selectedPresetIndex.value != null) {
                     const preset = presets.value[selectedPresetIndex.value]
-                    return !preset.selectedCharNames || preset.selectedCharNames.length == 0 || preset.selectedCharNames.includes(char.nameJa)
+                    selectedCharNames = preset.selectedCharNames
                 }
-                return true
+                else selectedCharNames = tempSelectedCharNames
+                if (selectedCharNames?.length >= 1) return selectedCharNames
+                else return charData.value.map(char => char.nameJa)
+            })
+            
+            function getCharSelected(char) {
+                return selectedCharNames.includes(char.nameJa)
             }
             function toggleCharSelected(char) {
                 if (char.nameJa) {
