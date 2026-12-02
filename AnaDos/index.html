@@ -663,8 +663,8 @@
         props: ['gachas'],
         setup(props) {
             const gachas = computed(() => props.gachas.map(gacha => {
-                const startDate = chrono.parseDate(gacha.start, { timezone: "JST" })
-                const endDate = chrono.parseDate(gacha.end, { timezone: "JST" })
+                const [parsedStartDate, parsedEndDate] = [gacha.start, gacha.end].map(value => chrono.parseDate(value, { timezone: "JST" })?.[0]?.start)
+                const [startDate, endDate] = [parsedStartDate, parsedEndDate].map(value => value?.date())
                 const nowDate = new Date()
                 const isActive = nowDate.getTime() > startDate.getTime() && nowDate.getTime() < endDate.getTime()
                 return { isActive, gacha, startDate, endDate }
