@@ -11,6 +11,16 @@
         body {
            font-family: "Roboto", sans-serif;
         }
+        .custom-list-group-item {
+            padding-left: 0;
+            padding-right: 0;
+            &:first-of-type {   
+                padding-top: 0;
+            }
+            &:last-of-type {
+                padding-bottom: 0;
+            }
+        }
         [v-cloak] {
             display: none;
         }
@@ -70,22 +80,22 @@
                     <div class="d-flex column-gap-3 row-gap-1" style="grid-area: filter-div" ref="upper-buttons-div">
                         <div class="btn-group">
                             <template v-for="(availability, index) in ['Limited', 'Standard']">
-                                <input :id="`input-availability-${index}`" type="checkbox" class="btn-check" :true-value="availability" :false-value="undefined" v-model="checkedAvailability">
-                                <label :for="`input-availability-${index}`" class="btn btn-outline-secondary">{{availability}}</label>
+                                <input :id="`input-char-availability-${index}`" type="checkbox" class="btn-check" :true-value="availability" :false-value="undefined" v-model="checkedCharAvailability">
+                                <label :for="`input-char-availability-${index}`" class="btn btn-outline-secondary">{{availability}}</label>
                             </template>
                         </div>
                         <div class="btn-group">
                             <template v-for="(selected, index) in ['Selected']">
-                                <input :id="`input-selected-${index}`" type="checkbox" class="btn-check" :true-value="selected" :false-value="undefined" v-model="checkedSelected">
-                                <label :for="`input-selected-${index}`" class="btn btn-outline-secondary">{{selected}}</label>
+                                <input :id="`input-char-selected-${index}`" type="checkbox" class="btn-check" :true-value="selected" :false-value="undefined" v-model="checkedCharSelected">
+                                <label :for="`input-char-selected-${index}`" class="btn btn-outline-secondary">{{selected}}</label>
                             </template>
                         </div>
                     </div>
                     <div style="grid-area: order-div">
                         <div class="btn-group">
                             <template v-for="(order, index) in ['Rarity', 'Tier']">
-                                <input :id="`input-order-${index}`" type="checkbox" class="btn-check" :true-value="order" :false-value="undefined" v-model="checkedOrder">
-                                <label :for="`input-order-${index}`" class="btn btn-outline-success">{{order}}</label>
+                                <input :id="`input-char-order-${index}`" type="checkbox" class="btn-check" :true-value="order" :false-value="undefined" v-model="checkedCharOrder">
+                                <label :for="`input-char-order-${index}`" class="btn btn-outline-success">{{order}}</label>
                             </template>
                         </div>
                     </div>
@@ -95,22 +105,29 @@
                         <chars-grid :chars="filteredGroupedCharData[0].charData"></chars-grid>
                     </div>
                     <div v-else class="list-group list-group-flush">
-                        <div v-for="{key, charData} in filteredGroupedCharData" class="list-group-item" style="padding-left: 0; padding-right: 0;">
-                            <div v-if="key"><h6><span :class="{badge: key.color}" :style="{'background-color': key.color}">{{key.title}}</span></h6></div>
-                            <chars-grid :chars="charData"></chars-grid>
-                        </div>
+                        <template v-for="({key, charData}, index) in filteredGroupedCharData" >
+                            <div class="list-group-item custom-list-group-item">
+                                <div v-if="key"><h6><span :class="{badge: key.color}" :style="{'background-color': key.color}">{{key.title}}</span></h6></div>
+                                <chars-grid :chars="charData"></chars-grid>
+                            </div>
+                        </template>
                     </div>
                 </div>
             </div>
-            <div v-else>
+            <div v-else class="d-flex flex-column gap-1 overflow-x-hidden">
                 <div class="p-2 overflow-x-hidden overflow-y-scroll" style="height: 160px;">
                     <chars-grid :chars="selectedCharData" class="gap-2" style="--char-width: 75px;"></chars-grid>
                 </div>
-                <div class="overflow-x-hidden position-relative" ref="gachas-div" style="--gacha-image-width: 400px; --gacha-period-width: 20em; --char-width: 100px;">
-                    <div class="invisible position-absolute top-0 start-0 w-100 list-group list-group-flush">
-                        <gacha-group :key_="{}" :gachas="[]" ref="gacha-group-temp"></gacha-group>
+                <div>
+                    <div class="btn-group">
+                        <template v-for="(order, index) in ['Release', 'Revival']">
+                            <input :id="`input-gacha-order-${index}`" type="radio" class="btn-check" :value="order" v-model="checkedGachaOrder">
+                            <label :for="`input-gacha-order-${index}`" class="btn btn-outline-success">{{order}}</label>
+                        </template>
                     </div>
-                    <div v-if="isCardView" style="--gacha-card-width: min(100%, max(var(--gacha-image-width), var(--gacha-period-width)));">
+                </div>
+                <div class="overflow-x-hidden position-relative" ref="gachas-div" style="--gacha-image-width: 400px; --gacha-period-width: 20em; --char-width: 100px;">
+                    <div v-if="isGachaCardView" style="--gacha-card-width: min(100%, max(var(--gacha-image-width), var(--gacha-period-width)));">
                         <div class="d-grid overflow-x-hidden p-2 gap-2" style="grid-template-columns: repeat(auto-fill, minmax(var(--gacha-card-width), 1fr)); place-content: start space-between; place-items: stretch center;">
                             <template v-for="{key, gachas} in filteredGroupedGachaData">
                                 <div class="card" style="width: var(--gacha-card-width);">
@@ -126,10 +143,19 @@
                             </template>
                         </div>
                     </div>
-                    <div v-else>
+                    <div :class="isGachaCardView ? ['invisible', 'position-absolute', 'w-100', 'top-0'] : ''" :style="isGachaCardView ? { height: 0 } : ''">
                         <div class="list-group list-group-flush">
-                            <template v-for="{key, gachas} in filteredGroupedGachaData">
-                                <gacha-group :key_="key" :gachas="gachas"></gacha-group>
+                            <template v-for="({key, gachas}, index) in filteredGroupedGachaData">
+                                <div v-if="isGachaCardView ? index == 0 : true" class="list-group-item custom-list-group-item">
+                                    <div class="d-flex flex-column gap-1">
+                                        <div><h5>{{key.nameEn}}</h5></div>
+                                        <div class="d-flex flex-row gap-1">
+                                            <img class="object-fit-contain h-100 flex-shrink-0" :src="key.imgSrc" style="width: var(--gacha-image-width);">
+                                            <gacha-periods :gachas="gachas" class="flex-shrink-0" style="width: var(--gacha-period-width);"></gacha-periods>
+                                            <chars-grid :chars="key.pickUps" class="flex-grow-1" ref="chars-grid"></chars-grid>
+                                        </div>
+                                    </div>
+                                </div>
                             </template>
                         </div>
                     </div>
@@ -152,22 +178,10 @@
             </div>
         </div>
     </template>
-    <template id="gacha-group-template">
-        <div class="list-group-item">
-            <div class="d-flex flex-column gap-1">
-                <div><h5>{{key.nameEn}}</h5></div>
-                <div class="d-flex flex-row gap-1">
-                    <img class="object-fit-contain h-100 flex-shrink-0" :src="key.imgSrc" style="width: var(--gacha-image-width);">
-                    <gacha-periods :gachas="gachas" class="flex-shrink-0" style="width: var(--gacha-period-width);"></gacha-periods>
-                    <chars-grid :chars="key.pickUps" class="flex-grow-1" ref="chars-grid"></chars-grid>
-                </div>
-            </div>
-        </div>
-    </template>
     <template id="gacha-periods-template">
         <div class="d-flex flex-column justify-content-center">
             <div v-for="{isActive, gacha, start, end} in gachas">
-                <span :class="{ 'opacity-50': !isActive }"><span class="badge" :class="[gacha.revival ? 'text-bg-secondary' : 'text-bg-primary']" style="width: 5em;">{{gacha.revival ? "Revival" : "New"}}</span> {{start}} - {{end}}</span>
+                <span :class="{ 'opacity-50': !isActive }"><span class="badge" :class="[gacha.revival ? 'text-bg-secondary' : 'text-bg-primary']" style="width: 5em;">{{gacha.revival ? "Revival" : "Release"}}</span> {{start}} - {{end}}</span>
             </div>
         </div>
     </template>
@@ -230,9 +244,12 @@
 
             const isCharView = ref()
             const searchInput = ref()
-            const checkedAvailability = ref()
-            const checkedOrder = ref()
-            const checkedSelected = ref()
+            const checkedCharAvailability = ref()
+            const checkedCharOrder = ref()
+            const checkedCharSelected = ref()
+
+            const isGachaCardView = ref()
+            const checkedGachaOrder = ref('Revival')
 
             const tokenizer = shallowRef()
 
@@ -501,7 +518,7 @@
                 let tempCharData = charData.value.toReversed()
                 let groupedCharData
 
-                switch(checkedOrder.value) {
+                switch(checkedCharOrder.value) {
                     case "Rarity": {
                         groupedCharData = [...Map.groupBy(tempCharData, ({ rarity }) => rarity > 6 ? 0 : rarity)].map(([rarity, charData]) => ({ key: { title: rarity, color: RARITY_COLORS[rarity] }, charData }))
                         groupedCharData.sort((a, b) => b.key.title - a.key.title)
@@ -536,7 +553,10 @@
             })
 
             const groupedGachaData = computed(() => {
-                let groupedGachaData = gachaData.value.toReversed().reduce((groupedGachaData, gacha) => {
+                let tempGachaData = gachaData.value
+                if (checkedGachaOrder.value == "Revival") tempGachaData = tempGachaData.toReversed()
+
+                let groupedGachaData = tempGachaData.reduce((groupedGachaData, gacha) => {
                     const { nameEn } = gacha
                     const nameJa = tokenizer.value ? tokenizer.value.tokenize(gacha.nameJa).map(token => token.reading || token.surface_form).join("") : gacha.nameJa
                     const pickUps = gacha.pickUp.map(pickUp => charData.value.find(char => char.nameJa == pickUp.name) ?? { nameJa: pickUp.name })
@@ -550,9 +570,14 @@
                     if (found) {
                         const { key, gachas } = found
                         key.imgSrc = imgSrc
-                        gachas.splice(0, 0, gacha)
+                        if (checkedGachaOrder.value == "Revival") gachas.splice(0, 0, gacha)
+                        else gachas.push(gacha)
                     }
-                    else groupedGachaData.push({ key: { nameEn, nameJa, pickUps, imgSrc }, gachas: [gacha] })
+                    else {
+                        const found = { key: { nameEn, nameJa, pickUps, imgSrc }, gachas: [gacha] }
+                        if (checkedGachaOrder.value == "Release") groupedGachaData.splice(0, 0, found)
+                        else groupedGachaData.push(found)
+                    }
                     return groupedGachaData
                 }, [])
 
@@ -562,7 +587,7 @@
             const filteredGroupedCharData = computed(() => {
                 let filteredGroupedCharData = groupedCharData.value.map(({ key, charData }) => {
                     if (searchInput.value) charData = charData.filter(char => char.nameJa?.toLowerCase().includes(searchInput.value?.toLowerCase()) || char.nameEn?.toLowerCase().includes(searchInput.value?.toLowerCase()))
-                    switch(checkedAvailability.value) {
+                    switch(checkedCharAvailability.value) {
                         case "Limited":
                             charData = charData.filter(char => char.limited)
                             break
@@ -570,7 +595,7 @@
                             charData = charData.filter(char => !char.limited)
                             break
                     }
-                    if (checkedSelected.value == "Selected") charData = charData.filter(char => getCharSelected(char))
+                    if (checkedCharSelected.value == "Selected") charData = charData.filter(char => getCharSelected(char))
                     return { key, charData }
                 })
                 filteredGroupedCharData = filteredGroupedCharData.filter(({ charData }) => charData.length > 0)
@@ -585,14 +610,13 @@
                 return charData.value.toReversed().filter(char => getCharSelected(char))
             })
 
-            const isCardView = ref()
             const gachasDivRef = useTemplateRef('gachas-div')
-            const gachaGroupTempRef = useTemplateRef('gacha-group-temp')
+            const charsGridRef = useTemplateRef('chars-grid')
             const gachasDivResizeObserver = new ResizeObserver(entries => {
-                const charsGridStyle = getComputedStyle(gachaGroupTempRef.value.charsGridRef.charsGridDivRef)
-                const columnCount = charsGridStyle.gridTemplateColumns.split(" ").length
-                if (columnCount < 3) isCardView.value = true
-                else isCardView.value = false
+                if (charsGridRef.value?.slice(0, 1).some(charsGrid => getComputedStyle(charsGrid.charsGridDivRef).gridTemplateColumns.split(" ").length < 3)) {
+                    isGachaCardView.value = true
+                }
+                else isGachaCardView.value = false
             })
             const upperDivRef = useTemplateRef('upper-div')
             const upperButtonsDivRef = useTemplateRef('upper-buttons-div')
@@ -619,9 +643,10 @@
             })
 
             return {
-                filteredGroupedCharData, filteredGroupedGachaData, selectedCharData, isCardView,
-                isCharView, searchInput, checkedAvailability, checkedOrder, checkedSelected,
+                filteredGroupedCharData, filteredGroupedGachaData,selectedCharData,
                 userDataReady, presets, selectedPresetIndex, editingPresetIndex, editingPresetNameInput,
+                isCharView, searchInput, checkedCharAvailability, checkedCharOrder, checkedCharSelected,
+                checkedGachaOrder, isGachaCardView,
                 showPresetModal, savePreset, deletePreset, clearSelectedCharNames
             }
         }
@@ -645,17 +670,6 @@
             }
         },
         template: document.getElementById("char-template")
-    }).component('GachaGroup', {
-        props: ['key_', 'gachas'],
-        setup(props) {
-            const key = computed(() => props.key_)
-            const gachas = computed(() => props.gachas)
-            const charsGridRef = useTemplateRef('chars-grid')
-            return {
-                key, gachas, charsGridRef
-            }
-        },
-        template: document.getElementById("gacha-group-template")
     }).component('GachaPeriods', {
         props: ['gachas'],
         setup(props) {
