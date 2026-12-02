@@ -585,7 +585,7 @@
                             break
                         case "Release": {
                                 let result = 0
-                                const [gachaA, gachaB] = [a, b].map(a => a.gachas.find(gacha => !gacha.revival) ?? a.gachas[0)
+                                const [gachaA, gachaB] = [a, b].map(a => a.gachas.find(gacha => !gacha.revival) ?? a.gachas[0])
                                 result = !!gachaB.revival - !!gachaA.revival
                                 if (result == 0) {
                                     const [indexA, indexB] = [gachaA, gachaB].map(gachaA => gachaData.value.findIndex(gacha => gachaA == gacha))
