@@ -166,8 +166,8 @@
     </template>
     <template id="gacha-periods-template">
         <div class="d-flex flex-column justify-content-center">
-            <div v-for="{isActive, gacha, startDate, endDate} in gachas">
-                <span :class="{ 'opacity-50': !isActive }"><span class="badge" :class="[gacha.revival ? 'text-bg-secondary' : 'text-bg-primary']" style="width: 5em;">{{gacha.revival ? "Revival" : "New"}}</span> {{startDate}} - {{endDate}}</span>
+            <div v-for="{isActive, gacha, start, end} in gachas">
+                <span :class="{ 'opacity-50': !isActive }"><span class="badge" :class="[gacha.revival ? 'text-bg-secondary' : 'text-bg-primary']" style="width: 5em;">{{gacha.revival ? "Revival" : "New"}}</span> {{start}} - {{end}}</span>
             </div>
         </div>
     </template>
@@ -300,18 +300,15 @@
                 }
             }
 
-            const selectedCharNames = computed(() => {
-                let selectedCharNames
-                if (selectedPresetIndex.value != null) {
-                    const preset = presets.value[selectedPresetIndex.value]
-                    selectedCharNames = preset.selectedCharNames
-                }
-                else selectedCharNames = tempSelectedCharNames.value
-                if (selectedCharNames?.length > 0) return selectedCharNames
-                else return charData.value.map(char => char.nameJa)
-            })
             function getCharSelected(char) {
-                return selectedCharNames.value.includes(char.nameJa)
+                if (selectedPresetIndex.value == null) {
+                    if (tempSelectedCharNames.value.length == 0 || tempSelectedCharNames.value.includes(char.nameJa)) return true
+                }
+                else {
+                    const preset = presets.value[selectedPresetIndex.value]
+                    if (!preset.selectedCharNames || preset.selectedCharNames.length == 0 || preset.selectedCharNames.includes(char.nameJa)) return true
+                }
+                return false
             }
             function toggleCharSelected(char) {
                 if (char.nameJa) {
@@ -663,11 +660,18 @@
         props: ['gachas'],
         setup(props) {
             const gachas = computed(() => props.gachas.map(gacha => {
-                const [parsedStartDate, parsedEndDate] = [gacha.start, gacha.end].map(value => chrono.parse(value, { timezone: "JST" })?.[0]?.start)
-                const [startDate, endDate] = [parsedStartDate, parsedEndDate].map(value => value?.date())
+                const [start, end] = [gacha.start, gacha.end].map(value => {
+                    const parsed = chrono.parse(value, { timezone: "JST" })?.[0]?.start
+                    if (parsed) {
+                        const date = parsed.date()
+                        const formatted = parsed.isOnlyDate() ? date.toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", dateStyle: "short" }) : date.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", dateStyle: "short", timeStyle: "short" })
+                        return { date, formatted }
+                    }
+                    else return { formatted: value }
+                })
                 const nowDate = new Date()
-                const isActive = nowDate.getTime() > startDate.getTime() && nowDate.getTime() < endDate.getTime()
-                return { isActive, gacha, startDate, endDate }
+                const isActive = (!start.date || nowDate.getTime() > start.date.getTime()) && (!end.date || nowDate.getTime() < end.date.getTime())
+                return { isActive, gacha, start: start.formatted, end: end.formatted }
             }))
             return {
                 gachas
