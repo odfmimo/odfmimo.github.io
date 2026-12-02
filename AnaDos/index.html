@@ -166,7 +166,7 @@
     </template>
     <template id="gacha-periods-template">
         <div class="d-flex flex-column justify-content-center">
-            <div v-for="{isActive, gacha} in gachas">
+            <div v-for="{isActive, gacha, startDate, endDate} in gachas">
                 <span :class="{ 'opacity-50': !isActive }"><span class="badge" :class="[gacha.revival ? 'text-bg-secondary' : 'text-bg-primary']" style="width: 5em;">{{gacha.revival ? "Revival" : "New"}}</span> {{startDate}} - {{endDate}}</span>
             </div>
         </div>
