@@ -167,7 +167,7 @@
     <template id="gacha-periods-template">
         <div class="d-flex flex-column justify-content-center">
             <div v-for="{isActive, gacha} in gachas">
-                <span :class="{ 'opacity-50': !isActive }"><span class="badge" :class="[gacha.revival ? 'text-bg-secondary' : 'text-bg-primary']" style="width: 5em;">{{gacha.revival ? "Revival" : "New"}}</span> {{gacha.start}} - {{gacha.end}}</span>
+                <span :class="{ 'opacity-50': !isActive }"><span class="badge" :class="[gacha.revival ? 'text-bg-secondary' : 'text-bg-primary']" style="width: 5em;">{{gacha.revival ? "Revival" : "New"}}</span> {{startDate}} - {{endDate}}</span>
             </div>
         </div>
     </template>
@@ -663,11 +663,11 @@
         props: ['gachas'],
         setup(props) {
             const gachas = computed(() => props.gachas.map(gacha => {
-                const startDate = new Date(gacha.start)
-                const endDate = new Date(gacha.end)
+                const startDate = chrono.parseDate(gacha.start, { timezone: "JST" })
+                const endDate = chrono.parseDate(gacha.end, { timezone: "JST" })
                 const nowDate = new Date()
                 const isActive = nowDate.getTime() > startDate.getTime() && nowDate.getTime() < endDate.getTime()
-                return { isActive, gacha }
+                return { isActive, gacha, startDate, endDate }
             }))
             return {
                 gachas
