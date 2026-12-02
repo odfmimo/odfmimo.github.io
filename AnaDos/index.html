@@ -553,10 +553,7 @@
             })
 
             const groupedGachaData = computed(() => {
-                let tempGachaData = gachaData.value
-                if (checkedGachaOrder.value == "Revival") tempGachaData = tempGachaData.toReversed()
-
-                let groupedGachaData = tempGachaData.reduce((groupedGachaData, gacha) => {
+                let groupedGachaData = gachaData.value.reduce((groupedGachaData, gacha) => {
                     const { nameEn } = gacha
                     const nameJa = tokenizer.value ? tokenizer.value.tokenize(gacha.nameJa).map(token => token.reading || token.surface_form).join("") : gacha.nameJa
                     const pickUps = gacha.pickUp.map(pickUp => charData.value.find(char => char.nameJa == pickUp.name) ?? { nameJa: pickUp.name })
@@ -570,16 +567,18 @@
                     if (found) {
                         const { key, gachas } = found
                         key.imgSrc = imgSrc
-                        if (checkedGachaOrder.value == "Revival") gachas.splice(0, 0, gacha)
-                        else gachas.push(gacha)
+                        gachas.push(gacha)
                     }
                     else {
                         const found = { key: { nameEn, nameJa, pickUps, imgSrc }, gachas: [gacha] }
-                        if (checkedGachaOrder.value == "Release") groupedGachaData.splice(0, 0, found)
-                        else groupedGachaData.push(found)
+                        groupedGachaData.push(found)
                     }
                     return groupedGachaData
                 }, [])
+
+                if (checkedGachaOrder.value == "Revival") {
+                    groupedGachaData.sort((a, b) => gachaData.value.findIndex(gacha => b.gachas[b.gachas.length - 1] == gacha) - gachaData.value.findIndex(gacha => a.gachas[a.gachas.length - 1] == gacha))
+                }
 
                 return groupedGachaData
             })
