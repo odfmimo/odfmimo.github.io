@@ -101,16 +101,32 @@
                     </div>
                 </div>
                 <div class="p-2 overflow-x-hidden" style="--char-width: 100px;">
-                    <div v-if="filteredGroupedCharData.length == 1 && filteredGroupedCharData[0].key == null" class="d-flex flex-column gap-2">
-                        <chars-grid :chars="filteredGroupedCharData[0].charData"></chars-grid>
-                    </div>
-                    <div v-else class="list-group list-group-flush">
-                        <template v-for="({key, charData}, index) in filteredGroupedCharData" >
+                    <div v-if="checkedCharOrder == 'Rarity'" class="list-group list-group-flush">
+                        <template v-for="{rarity, color, charData} in filteredRarityGroupedCharData" >
                             <div class="list-group-item custom-list-group-item">
-                                <div v-if="key"><h6><span :class="{badge: key.color}" :style="{'background-color': key.color}">{{key.title}}</span></h6></div>
+                                <div><h6><span class="badge" :style="{'background-color': color}">☆{{rarity}}</span></h6></div>
                                 <chars-grid :chars="charData"></chars-grid>
                             </div>
                         </template>
+                    </div>
+                    <div v-else-if="checkedCharOrder == 'Tier'" class="list-group list-group-flush">
+                        <template v-for="{tier, roles, charData} in filteredTierGroupedCharData" >
+                            <div class="list-group-item custom-list-group-item">
+                                <div><h6>{{tier}}</h6></div>
+                                <div v-if="roles" class="list-group list-group-flush">
+                                    <template v-for="{role, charData} in roles">
+                                        <div>
+                                            <div><h6>{{role}}</h6></div>
+                                            <chars-grid :chars="charData"></chars-grid>
+                                        </div>
+                                    </template>
+                                </div>
+                                <chars-grid v-if="charData" :chars="charData"></chars-grid>
+                            </div>
+                        </template>
+                    </div>
+                    <div v-else class="d-flex flex-column gap-2">
+                        <chars-grid :chars="filteredCharData.toReversed()"></chars-grid>
                     </div>
                 </div>
             </div>
@@ -271,6 +287,52 @@
                 })
             })
 
+            const presetModalDivRef = useTemplateRef('preset-modal-div')
+            let presetModal = null
+            watch(presetModalDivRef, (newValue) => {
+                if (newValue) presetModal = new bootstrap.Modal(newValue)
+            })
+            function showPresetModal(index) {
+                if (index == null) {
+                    editingPresetIndex.value = null
+                    editingPresetNameInput.value = ""
+                }
+                else {
+                    editingPresetIndex.value = index
+                    editingPresetNameInput.value = presets.value[index]?.name
+                }
+                presetModal.show()
+            }
+            function savePreset() {
+                if (userDataReady.value) {
+                    const presetName = editingPresetNameInput.value.trim()
+                    if (presetName != '') {
+                        if (editingPresetIndex.value == null) {
+                            presets.value.push({ name: presetName, selectedCharNames: [] })
+                            selectedPresetIndex.value = presets.value.length - 1
+                        }
+                        else {
+                            presets.value[editingPresetIndex.value].name = presetName
+                            selectedPresetIndex.value = editingPresetIndex.value
+                        }
+                        FirebaseDatabase.update(userDataDbRef, {
+                            presets: [...presets.value]
+                        })
+                    }
+                }
+            }
+            function deletePreset() {
+                if (userDataReady.value) {
+                    if (editingPresetIndex.value != null) {
+                        presets.value.splice(editingPresetIndex.value, 1)
+                        selectedPresetIndex.value = null
+                        FirebaseDatabase.update(userDataDbRef, {
+                            presets: [...presets.value]
+                        })
+                    }
+                }
+            }
+
             async function getWikiOasisDocPromise(title) {
                 while (true) {
                     const response = await fetch("https://anothereidos.wikioasis.org/w/api.php?" + new URLSearchParams({
@@ -302,12 +364,18 @@
             const tierDataPromise = getWikiOasisDocPromise("Character Power Tier List").then(({ doc }) => {
                 tierData.value = [...doc.querySelector("root").children].reduce((tierData, item) => {
                     if (item.tagName.toLowerCase() == "h" && item.getAttribute("level") == 2) {
-                        const title = item.textContent.replace(/^=+|=+$/g, '').trim()
-                        tierData.push({ title, fsChars: [] })
+                        const tier = item.textContent.replace(/^=+|=+$/g, '').trim()
+                        tierData.push({ tier, roles: [] })
+                    }
+                    else if (item.tagName.toLowerCase() == "h" && item.getAttribute("level") == 3) {
+                        const role = item.textContent.replace(/^=+|=+$/g, '').trim()
+                        const { roles } = tierData[tierData.length - 1]
+                        roles.push({ role, fsChars: [] })
                     }
                     else if(item.tagName.toLowerCase() == "template") {
                         const fsChar = item.textContent.trim()
-                        const { fsChars } = tierData[tierData.length - 1]
+                        const { roles } = tierData[tierData.length - 1]
+                        const { fsChars } = roles[roles.length - 1]
                         fsChars.push(fsChar)
                     }
                     return tierData
@@ -324,29 +392,31 @@
 
             Promise.all([charDataPromise, tierDataPromise, wikiDataPromise]).then(async () => {
                 let modified = false
-                for (const { fsChars } of tierData.value) {
-                    for (const fsChar of fsChars) {
-                        let wiki = wikiData.value.find(wiki => wiki.fsChar == fsChar)
-                        if (!wiki) {
-                            try {
-                                const docChar = await getWikiOasisDocPromise(fsChar).then(({ doc }) => {
-                                    const part = [...doc.querySelectorAll('part')].find(part => part.querySelector('name')?.textContent.trim() == 'char')
-                                    const char = part?.querySelector('value')?.textContent.trim()
-                                    return char
-                                })
-                                const { charName, charTitle } = await getWikiOasisDocPromise(docChar).then(({ title,  doc }) => {
-                                    const part = [...doc.querySelectorAll('part')].find(part => part.querySelector('name')?.textContent.trim() == 'character-title')
-                                    const charTitle = part?.querySelector('value')?.textContent.trim() ?? ""
-                                    const charName = title.split("(")[0].trim()
-                                    return { charName, charTitle }
-                                })
-                                wiki = { fsChar, docChar, charName, charTitle }
-                                wikiData.value.push(wiki)
-                                modified = true
-                            }
-                            catch(error) {
-                                console.error(fsChar)
-                                console.error(error)
+                for (const { roles } of tierData.value) {
+                    for (const { fsChars } of roles) {
+                        for (const fsChar of fsChars) {
+                            let wiki = wikiData.value.find(wiki => wiki.fsChar == fsChar)
+                            if (!wiki) {
+                                try {
+                                    const docChar = await getWikiOasisDocPromise(fsChar).then(({ doc }) => {
+                                        const part = [...doc.querySelectorAll('part')].find(part => part.querySelector('name')?.textContent.trim() == 'char')
+                                        const char = part?.querySelector('value')?.textContent.trim()
+                                        return char
+                                    })
+                                    const { charName, charTitle } = await getWikiOasisDocPromise(docChar).then(({ title,  doc }) => {
+                                        const part = [...doc.querySelectorAll('part')].find(part => part.querySelector('name')?.textContent.trim() == 'character-title')
+                                        const charTitle = part?.querySelector('value')?.textContent.trim() ?? ""
+                                        const charName = title.split("(")[0].trim()
+                                        return { charName, charTitle }
+                                    })
+                                    wiki = { fsChar, docChar, charName, charTitle }
+                                    wikiData.value.push(wiki)
+                                    modified = true
+                                }
+                                catch(error) {
+                                    console.error(fsChar)
+                                    console.error(error)
+                                }
                             }
                         }
                     }
@@ -419,54 +489,8 @@
                     }
                 }
             })
-
-            const presetModalDivRef = useTemplateRef('preset-modal-div')
-            let presetModal = null
-            watch(presetModalDivRef, (newValue) => {
-                if (newValue) presetModal = new bootstrap.Modal(newValue)
-            })
-            function showPresetModal(index) {
-                if (index == null) {
-                    editingPresetIndex.value = null
-                    editingPresetNameInput.value = ""
-                }
-                else {
-                    editingPresetIndex.value = index
-                    editingPresetNameInput.value = presets.value[index]?.name
-                }
-                presetModal.show()
-            }
-            function savePreset() {
-                if (userDataReady.value) {
-                    const presetName = editingPresetNameInput.value.trim()
-                    if (presetName != '') {
-                        if (editingPresetIndex.value == null) {
-                            presets.value.push({ name: presetName, selectedCharNames: [] })
-                            selectedPresetIndex.value = presets.value.length - 1
-                        }
-                        else {
-                            presets.value[editingPresetIndex.value].name = presetName
-                            selectedPresetIndex.value = editingPresetIndex.value
-                        }
-                        FirebaseDatabase.update(userDataDbRef, {
-                            presets: [...presets.value]
-                        })
-                    }
-                }
-            }
-            function deletePreset() {
-                if (userDataReady.value) {
-                    if (editingPresetIndex.value != null) {
-                        presets.value.splice(editingPresetIndex.value, 1)
-                        selectedPresetIndex.value = null
-                        FirebaseDatabase.update(userDataDbRef, {
-                            presets: [...presets.value]
-                        })
-                    }
-                }
-            }
-
-            const selectedCharData = computed(() => {
+            
+            function getCharSelected(char) {
                 let selectedCharNames
                 if (selectedPresetIndex.value == null) {
                     selectedCharNames = tempSelectedCharNames.value
@@ -475,13 +499,8 @@
                     const preset = presets.value[selectedPresetIndex.value]
                     selectedCharNames = preset.selectedCharNames
                 }
-                if (selectedCharNames?.length > 0)
-                    return charData.value.filter(char => selectedCharNames.includes(char.nameJa))
-                else return charData.value
-            })
-            
-            function getCharSelected(char) {
-                return selectedCharData.value.includes(char)
+                if (selectedCharNames?.length > 0) return selectedCharNames.includes(char.nameJa)
+                else return true
             }
             function toggleCharSelected(char) {
                 if (char.nameJa) {
@@ -521,6 +540,10 @@
             provide('getCharSelected', getCharSelected)
             provide('toggleCharSelected', toggleCharSelected)
 
+            const selectedCharData = computed(() => {
+                return charData.value.filter(char => getCharSelected(char))
+            })
+
             const groupedGachaData = computed(() => {
                 let groupedGachaData = gachaData.value.reduce((groupedGachaData, gacha) => {
                     const { nameEn } = gacha
@@ -548,7 +571,7 @@
             })
 
             const filteredGroupedGachaData = computed(() => {
-                let filteredGroupedGachaData = groupedGachaData.value.filter(({ key }) => key.pickUps.some(char => selectedCharData.value.includes(char)))
+                let filteredGroupedGachaData = groupedGachaData.value.filter(({ key }) => key.pickUps.some(char => getCharSelected(char)))
                 switch (checkedGachaOrder.value) {
                     case "Revival":
                         filteredGroupedGachaData.sort((a, b) => {
@@ -573,60 +596,70 @@
                 return filteredGroupedGachaData
             })
 
-            const groupedCharData = computed(() => {
-                let tempCharData = charData.value.toReversed()
-                let groupedCharData
-
-                switch(checkedCharOrder.value) {
-                    case "Rarity": {
-                        groupedCharData = [...Map.groupBy(tempCharData, ({ rarity }) => rarity > 6 ? 0 : rarity)].map(([rarity, charData]) => ({ key: { title: rarity, color: RARITY_COLORS[rarity] }, charData }))
-                        groupedCharData.sort((a, b) => b.key.title - a.key.title)
-                        groupedCharData.forEach(a => a.key.title = '☆' + a.key.title)
-                        break
-                    }
-                    case "Tier": {
-                        groupedCharData = tierData.value.map(({ title, fsChars }) => {
-                            const charData = fsChars.map(fsChar => {
-                                const nameMap = nameMapData.value.find(nameMap => nameMap.wiki.fsChar == fsChar)
-                                if (nameMap) {
-                                    tempCharData = tempCharData.filter(char => char != nameMap.char)
-                                    return nameMap.char
-                                }
-                                else {
-                                    const wiki = wikiData.value.find(wiki => wiki.fsChar == fsChar)
-                                    if (wiki) return { nameEn: wiki.docChar + '\n' + wiki.charName + '\n' + wiki.charTitle }
-                                }
-                                return { nameEn: fsChar }
-                            })
-                            return { key: { title }, charData }
-                        })
-                        groupedCharData.push({ key: { title: "Unclassified" }, charData: tempCharData })
-                        break
-                    }
-                    default: {
-                        groupedCharData = [{ charData:tempCharData }]
-                    }
+            function getCharFiltered(char) {
+                if (searchInput.value) {
+                    if (!(char.nameJa?.toLowerCase().includes(searchInput.value?.toLowerCase()) || char.nameEn?.toLowerCase().includes(searchInput.value?.toLowerCase()))) return false
                 }
-                groupedCharData = groupedCharData.filter(({ charData }) => charData.length > 0)
-                return groupedCharData
+                if (checkedCharAvailability.value == "Limited" && !char.limited) return false
+                if (checkedCharAvailability.value == "Standard" && char.limited) return false
+                if (checkedCharSelected.value == "Selected" && !getCharSelected(char)) return false
+                return true
+            }
+
+            const filteredCharData = computed(() => {
+                return charData.value.filter(char => getCharFiltered(char))
             })
 
-            const filteredGroupedCharData = computed(() => {
-                let filteredGroupedCharData = groupedCharData.value.map(({ key, charData }) => {
-                    if (searchInput.value) charData = charData.filter(char => char.nameJa?.toLowerCase().includes(searchInput.value?.toLowerCase()) || char.nameEn?.toLowerCase().includes(searchInput.value?.toLowerCase()))
-                    switch(checkedCharAvailability.value) {
-                        case "Limited":
-                            charData = charData.filter(char => char.limited)
-                            break
-                        case "Standard":
-                            charData = charData.filter(char => !char.limited)
-                            break
+            const filteredRarityGroupedCharData = computed(() => {
+                let filteredRarityGroupedCharData = [...Map.groupBy(filteredCharData.value.toReversed(), ({ rarity }) => rarity > 6 ? 0 : rarity)].map(([rarity, charData]) => ({ rarity, color: RARITY_COLORS[rarity], charData }))
+                filteredRarityGroupedCharData.sort((a, b) => b.rarity - a.rarity)
+                console.log(filteredRarityGroupedCharData)
+                return filteredRarityGroupedCharData
+            })
+
+            const tierGroupedCharData = computed(() => {
+                let tempCharData = charData.value.toReversed()
+                let tierGroupedCharData = tierData.value.map(({ tier, roles }) => {
+                    return {
+                        tier,
+                        roles : roles.map(({ role, fsChars }) => {
+                            return {
+                                role,
+                                charData : fsChars.map(fsChar => {
+                                    const nameMap = nameMapData.value.find(nameMap => nameMap.wiki.fsChar == fsChar)
+                                    if (nameMap) {
+                                        tempCharData = tempCharData.filter(char => char != nameMap.char)
+                                        return nameMap.char
+                                    }
+                                    else {
+                                        const wiki = wikiData.value.find(wiki => wiki.fsChar == fsChar)
+                                        if (wiki) return { nameEn: wiki.docChar + '\n' + wiki.charName + '\n' + wiki.charTitle }
+                                    }
+                                    return { nameEn: fsChar }
+                                })
+                            }
+                        })
                     }
-                    if (checkedCharSelected.value == "Selected") charData = charData.filter(char => getCharSelected(char))
-                    return { key, charData }
                 })
-                filteredGroupedCharData = filteredGroupedCharData.filter(({ charData }) => charData.length > 0)
-                return filteredGroupedCharData
+                tierGroupedCharData.push({ tier: "Unclassified" , charData: tempCharData })
+                return tierGroupedCharData
+            })
+
+            const filteredTierGroupedCharData = computed(() => {
+                let filteredTierGroupedCharData = tierGroupedCharData.value.map(({ tier, roles, charData }) => {
+                    return {
+                        tier,
+                        roles: roles?.map(({ role, charData }) => {
+                            return {
+                                role,
+                                charData: charData?.filter(char => getCharFiltered(char))
+                            }
+                        }).filter(({ charData }) => charData?.length > 0),
+                        charData: charData?.filter(char => getCharFiltered(char))
+                    }
+                })
+                filteredTierGroupedCharData = filteredTierGroupedCharData.filter(({ roles, charData }) => (roles?.length > 0) || (charData?.length > 0))
+                return filteredTierGroupedCharData
             })
 
             const gachasDivRef = useTemplateRef('gachas-div')
@@ -663,11 +696,12 @@
             })
 
             return {
-                filteredGroupedCharData, filteredGroupedGachaData, selectedCharData,
+                filteredGroupedGachaData, selectedCharData,
+                filteredCharData, filteredRarityGroupedCharData, filteredTierGroupedCharData,
                 userDataReady, presets, selectedPresetIndex, editingPresetIndex, editingPresetNameInput,
                 isCharView, searchInput, checkedCharAvailability, checkedCharOrder, checkedCharSelected,
                 checkedGachaOrder, isGachaCardView,
-                showPresetModal, savePreset, deletePreset, clearSelectedCharNames
+                showPresetModal, savePreset, deletePreset
             }
         }
     }).component('Char', {
