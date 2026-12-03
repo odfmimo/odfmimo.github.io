@@ -544,10 +544,11 @@
                     }
                     return groupedGachaData
                 }, [])
+                return groupedGachaData
             })
 
             const orderedGroupedGachaData = computed(() => {
-                const orderedGroupedGachaData = [...groupedGachaData.value]
+                let orderedGroupedGachaData = [...groupedGachaData.value]
                 switch (checkedGachaOrder.value) {
                     case "Revival":
                         orderedGroupedGachaData.sort((a, b) => {
