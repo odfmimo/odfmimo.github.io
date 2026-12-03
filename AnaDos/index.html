@@ -116,7 +116,7 @@
             </div>
             <div v-else class="d-flex flex-column gap-1 overflow-x-hidden">
                 <div class="p-2 overflow-x-hidden overflow-y-scroll" style="height: 160px;">
-                    <chars-grid :chars="selectedCharData" class="gap-2" style="--char-width: 75px;"></chars-grid>
+                    <chars-grid :chars="selectedCharData.toReversed()" class="gap-2" style="--char-width: 75px;"></chars-grid>
                 </div>
                 <div>
                     <div class="btn-group">
@@ -515,7 +515,7 @@
             })
 
             const selectedCharData = computed(() => {
-                return charData.value.toReversed().filter(char => getCharSelected(char))
+                return charData.value.filter(char => getCharSelected(char))
             })
 
             const groupedCharData = computed(() => {
