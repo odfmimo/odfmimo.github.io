@@ -466,15 +466,22 @@
                 }
             }
 
-            function getCharSelected(char) {
+            const selectedCharData = computed(() => {
+                let selectedCharNames
                 if (selectedPresetIndex.value == null) {
-                    if (tempSelectedCharNames.value.length == 0 || tempSelectedCharNames.value.includes(char.nameJa)) return true
+                    selectedCharNames = tempSelectedCharNames.value
                 }
                 else {
                     const preset = presets.value[selectedPresetIndex.value]
-                    if (!preset.selectedCharNames || preset.selectedCharNames.length == 0 || preset.selectedCharNames.includes(char.nameJa)) return true
+                    selectedCharNames = preset.selectedCharNames
                 }
-                return false
+                if (selectedCharNames?.length > 0)
+                    return charData.value.filter(char => selectedCharNames.includes(char.nameJa))
+                else return charData.value
+            })
+            
+            function getCharSelected(char) {
+                return selectedCharData.value.includes(char)
             }
             function toggleCharSelected(char) {
                 if (char.nameJa) {
@@ -513,10 +520,6 @@
             }
             provide('getCharSelected', getCharSelected)
             provide('toggleCharSelected', toggleCharSelected)
-            
-            const selectedCharData = computed(() => {
-                return charData.value.filter(char => getCharSelected(char))
-            })
 
             const groupedCharData = computed(() => {
                 let tempCharData = charData.value.toReversed()
