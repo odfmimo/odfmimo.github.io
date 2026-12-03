@@ -129,7 +129,7 @@
                 <div class="overflow-x-hidden position-relative" ref="gachas-div" style="--gacha-image-width: 400px; --gacha-period-width: 20em; --char-width: 100px;">
                     <div v-if="isGachaCardView" style="--gacha-card-width: min(100%, max(var(--gacha-image-width), var(--gacha-period-width)));">
                         <div class="d-grid overflow-x-hidden p-2 gap-2" style="grid-template-columns: repeat(auto-fill, minmax(var(--gacha-card-width), 1fr)); place-content: start space-between; place-items: stretch center;">
-                            <template v-for="{key, gachas} in orderedGroupedGachaData">
+                            <template v-for="{key, gachas} in filteredGroupedGachaData">
                                 <div class="card" style="width: var(--gacha-card-width);">
                                     <img class="card-img-top" :src="key.imgSrc" style="max-width: 100%;">
                                     <div class="card-body">
@@ -145,7 +145,7 @@
                     </div>
                     <div :class="isGachaCardView ? ['invisible', 'position-absolute', 'w-100', 'top-0'] : ''" :style="isGachaCardView ? { height: 0 } : ''">
                         <div class="list-group list-group-flush">
-                            <template v-for="({key, gachas}, index) in orderedGroupedGachaData">
+                            <template v-for="({key, gachas}, index) in filteredGroupedGachaData">
                                 <div v-if="isGachaCardView ? index == 0 : true" class="list-group-item custom-list-group-item">
                                     <div class="d-flex flex-column gap-1">
                                         <div><h5>{{key.nameEn}}</h5></div>
@@ -663,7 +663,7 @@
             })
 
             return {
-                filteredGroupedCharData, orderedGroupedGachaData, selectedCharData,
+                filteredGroupedCharData, filteredGroupedGachaData, selectedCharData,
                 userDataReady, presets, selectedPresetIndex, editingPresetIndex, editingPresetNameInput,
                 isCharView, searchInput, checkedCharAvailability, checkedCharOrder, checkedCharSelected,
                 checkedGachaOrder, isGachaCardView,
