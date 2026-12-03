@@ -547,17 +547,17 @@
                 return groupedGachaData
             })
 
-            const orderedGroupedGachaData = computed(() => {
-                let orderedGroupedGachaData = [...groupedGachaData.value]
+            const filteredGroupedGachaData = computed(() => {
+                let filteredGroupedGachaData = groupedGachaData.value.filter(({ key }) => key.pickUps.some(char => selectedCharData.value.includes(char)))
                 switch (checkedGachaOrder.value) {
                     case "Revival":
-                        orderedGroupedGachaData.sort((a, b) => {
+                        filteredGroupedGachaData.sort((a, b) => {
                             const [indexA, indexB] = [a, b].map(a => gachaData.value.findIndex(gacha => a.gachas[a.gachas.length - 1] == gacha))
                             return indexB - indexA
                         })
                         break
                     case "Release":
-                        orderedGroupedGachaData.sort((a, b) => {
+                        filteredGroupedGachaData.sort((a, b) => {
                             let result = 0
                             const [gachaA, gachaB] = [a, b].map(a => a.gachas.find(gacha => !gacha.revival) ?? a.gachas[0])
                             result = !gachaB.revival - !gachaA.revival
@@ -570,7 +570,7 @@
                         break
                 }
 
-                return orderedGroupedGachaData.filter(({ key }) => key.pickUps.some(char => selectedCharData.value.includes(char)))
+                return filteredGroupedGachaData
             })
 
             const groupedCharData = computed(() => {
