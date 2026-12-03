@@ -514,6 +514,10 @@
                 }
             })
 
+            const selectedCharData = computed(() => {
+                return charData.value.toReversed().filter(char => getCharSelected(char))
+            })
+
             const groupedCharData = computed(() => {
                 let tempCharData = charData.value.toReversed()
                 let groupedCharData
@@ -619,11 +623,7 @@
             })
 
             const filteredGroupedGachaData = computed(() => {
-                return groupedGachaData.value.filter(({ key }) => key.pickUps.some(char => getCharSelected(char)))
-            })
-
-            const selectedCharData = computed(() => {
-                return charData.value.toReversed().filter(char => getCharSelected(char))
+                return groupedGachaData.value.filter(({ key }) => key.pickUps.some(char => selectedCharData.value.includes(char)))
             })
 
             const gachasDivRef = useTemplateRef('gachas-div')
