@@ -271,100 +271,6 @@
                 })
             })
 
-            const presetModalDivRef = useTemplateRef('preset-modal-div')
-            let presetModal = null
-            watch(presetModalDivRef, (newValue) => {
-                if (newValue) presetModal = new bootstrap.Modal(newValue)
-            })
-            function showPresetModal(index) {
-                if (index == null) {
-                    editingPresetIndex.value = null
-                    editingPresetNameInput.value = ""
-                }
-                else {
-                    editingPresetIndex.value = index
-                    editingPresetNameInput.value = presets.value[index]?.name
-                }
-                presetModal.show()
-            }
-            function savePreset() {
-                if (userDataReady.value) {
-                    const presetName = editingPresetNameInput.value.trim()
-                    if (presetName != '') {
-                        if (editingPresetIndex.value == null) {
-                            presets.value.push({ name: presetName, selectedCharNames: [] })
-                            selectedPresetIndex.value = presets.value.length - 1
-                        }
-                        else {
-                            presets.value[editingPresetIndex.value].name = presetName
-                            selectedPresetIndex.value = editingPresetIndex.value
-                        }
-                        FirebaseDatabase.update(userDataDbRef, {
-                            presets: [...presets.value]
-                        })
-                    }
-                }
-            }
-            function deletePreset() {
-                if (userDataReady.value) {
-                    if (editingPresetIndex.value != null) {
-                        presets.value.splice(editingPresetIndex.value, 1)
-                        selectedPresetIndex.value = null
-                        FirebaseDatabase.update(userDataDbRef, {
-                            presets: [...presets.value]
-                        })
-                    }
-                }
-            }
-
-            function getCharSelected(char) {
-                if (selectedPresetIndex.value == null) {
-                    if (tempSelectedCharNames.value.length == 0 || tempSelectedCharNames.value.includes(char.nameJa)) return true
-                }
-                else {
-                    const preset = presets.value[selectedPresetIndex.value]
-                    if (!preset.selectedCharNames || preset.selectedCharNames.length == 0 || preset.selectedCharNames.includes(char.nameJa)) return true
-                }
-                return false
-            }
-            function toggleCharSelected(char) {
-                if (char.nameJa) {
-                    if (userDataReady.value) {
-                        if (isCharView.value) {
-                            if (selectedPresetIndex.value == null) {
-                                if (tempSelectedCharNames.value.includes(char.nameJa)) tempSelectedCharNames.value = tempSelectedCharNames.value.filter(name => name != char.nameJa)
-                                else tempSelectedCharNames.value.push(char.nameJa)
-                            }
-                            else {
-                                const preset = presets.value[selectedPresetIndex.value]
-                                if (!preset.selectedCharNames) preset.selectedCharNames = []
-                                if (preset.selectedCharNames.includes(char.nameJa)) preset.selectedCharNames = preset.selectedCharNames.filter(name => name != char.nameJa)
-                                else preset.selectedCharNames.push(char.nameJa)
-                                FirebaseDatabase.update(userDataDbRef, {
-                                    presets: [...presets.value]
-                                })
-                            }
-                        }
-                    }
-                }
-            }
-            function clearSelectedCharNames() {
-                if (userDataReady.value) {
-                    if (selectedPresetIndex.value == null) {
-                        tempSelectedCharNames.value = []
-                    }
-                    else {
-                        const preset = presets.value[selectedPresetIndex.value]
-                        preset.selectedCharNames = []
-                        FirebaseDatabase.update(userDataDbRef, {
-                            presets: [...presets.value]
-                        })
-                    }
-                }
-            }
-            provide('getCharSelected', getCharSelected)
-            provide('toggleCharSelected', toggleCharSelected)
-            
             async function getWikiOasisDocPromise(title) {
                 while (true) {
                     const response = await fetch("https://anothereidos.wikioasis.org/w/api.php?" + new URLSearchParams({
@@ -514,6 +420,100 @@
                 }
             })
 
+            const presetModalDivRef = useTemplateRef('preset-modal-div')
+            let presetModal = null
+            watch(presetModalDivRef, (newValue) => {
+                if (newValue) presetModal = new bootstrap.Modal(newValue)
+            })
+            function showPresetModal(index) {
+                if (index == null) {
+                    editingPresetIndex.value = null
+                    editingPresetNameInput.value = ""
+                }
+                else {
+                    editingPresetIndex.value = index
+                    editingPresetNameInput.value = presets.value[index]?.name
+                }
+                presetModal.show()
+            }
+            function savePreset() {
+                if (userDataReady.value) {
+                    const presetName = editingPresetNameInput.value.trim()
+                    if (presetName != '') {
+                        if (editingPresetIndex.value == null) {
+                            presets.value.push({ name: presetName, selectedCharNames: [] })
+                            selectedPresetIndex.value = presets.value.length - 1
+                        }
+                        else {
+                            presets.value[editingPresetIndex.value].name = presetName
+                            selectedPresetIndex.value = editingPresetIndex.value
+                        }
+                        FirebaseDatabase.update(userDataDbRef, {
+                            presets: [...presets.value]
+                        })
+                    }
+                }
+            }
+            function deletePreset() {
+                if (userDataReady.value) {
+                    if (editingPresetIndex.value != null) {
+                        presets.value.splice(editingPresetIndex.value, 1)
+                        selectedPresetIndex.value = null
+                        FirebaseDatabase.update(userDataDbRef, {
+                            presets: [...presets.value]
+                        })
+                    }
+                }
+            }
+
+            function getCharSelected(char) {
+                if (selectedPresetIndex.value == null) {
+                    if (tempSelectedCharNames.value.length == 0 || tempSelectedCharNames.value.includes(char.nameJa)) return true
+                }
+                else {
+                    const preset = presets.value[selectedPresetIndex.value]
+                    if (!preset.selectedCharNames || preset.selectedCharNames.length == 0 || preset.selectedCharNames.includes(char.nameJa)) return true
+                }
+                return false
+            }
+            function toggleCharSelected(char) {
+                if (char.nameJa) {
+                    if (userDataReady.value) {
+                        if (isCharView.value) {
+                            if (selectedPresetIndex.value == null) {
+                                if (tempSelectedCharNames.value.includes(char.nameJa)) tempSelectedCharNames.value = tempSelectedCharNames.value.filter(name => name != char.nameJa)
+                                else tempSelectedCharNames.value.push(char.nameJa)
+                            }
+                            else {
+                                const preset = presets.value[selectedPresetIndex.value]
+                                if (!preset.selectedCharNames) preset.selectedCharNames = []
+                                if (preset.selectedCharNames.includes(char.nameJa)) preset.selectedCharNames = preset.selectedCharNames.filter(name => name != char.nameJa)
+                                else preset.selectedCharNames.push(char.nameJa)
+                                FirebaseDatabase.update(userDataDbRef, {
+                                    presets: [...presets.value]
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+            function clearSelectedCharNames() {
+                if (userDataReady.value) {
+                    if (selectedPresetIndex.value == null) {
+                        tempSelectedCharNames.value = []
+                    }
+                    else {
+                        const preset = presets.value[selectedPresetIndex.value]
+                        preset.selectedCharNames = []
+                        FirebaseDatabase.update(userDataDbRef, {
+                            presets: [...presets.value]
+                        })
+                    }
+                }
+            }
+            provide('getCharSelected', getCharSelected)
+            provide('toggleCharSelected', toggleCharSelected)
+            
             const selectedCharData = computed(() => {
                 return charData.value.filter(char => getCharSelected(char))
             })
