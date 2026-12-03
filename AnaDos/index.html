@@ -576,26 +576,26 @@
                     return groupedGachaData
                 }, [])
 
-                groupedGachaData.sort((a, b) => {
-                    switch (checkedGachaOrder.value) {
-                        case "Revival": {
-                                const [indexA, indexB] = [a, b].map(a => gachaData.value.findIndex(gacha => a.gachas[a.gachas.length - 1] == gacha))
-                                return indexB - indexA
+                switch (checkedGachaOrder.value) {
+                    case "Revival":
+                        groupedGachaData.sort((a, b) => {
+                            const [indexA, indexB] = [a, b].map(a => gachaData.value.findIndex(gacha => a.gachas[a.gachas.length - 1] == gacha))
+                            return indexB - indexA
+                        })
+                        break
+                    case "Release":
+                        groupedGachaData.sort((a, b) => {
+                            let result = 0
+                            const [gachaA, gachaB] = [a, b].map(a => a.gachas.find(gacha => !gacha.revival) ?? a.gachas[0])
+                            result = !gachaB.revival - !gachaA.revival
+                            if (result == 0) {
+                                const [indexA, indexB] = [gachaA, gachaB].map(gachaA => gachaData.value.findIndex(gacha => gachaA == gacha))
+                                result = indexB - indexA
                             }
-                            break
-                        case "Release": {
-                                let result = 0
-                                const [gachaA, gachaB] = [a, b].map(a => a.gachas.find(gacha => !gacha.revival) ?? a.gachas[0])
-                                result = !gachaB.revival - !gachaA.revival
-                                if (result == 0) {
-                                    const [indexA, indexB] = [gachaA, gachaB].map(gachaA => gachaData.value.findIndex(gacha => gachaA == gacha))
-                                    result = indexB - indexA
-                                }
-                                return result
-                            }
-                            break
-                    }
-                })
+                            return result
+                        })
+                        break
+                }
 
                 return groupedGachaData
             })
