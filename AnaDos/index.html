@@ -629,24 +629,6 @@
                 return filteredGroupedCharData
             })
 
-            const filteredGroupedCharData = computed(() => {
-                let filteredGroupedCharData = groupedCharData.value.map(({ key, charData }) => {
-                    if (searchInput.value) charData = charData.filter(char => char.nameJa?.toLowerCase().includes(searchInput.value?.toLowerCase()) || char.nameEn?.toLowerCase().includes(searchInput.value?.toLowerCase()))
-                    switch(checkedCharAvailability.value) {
-                        case "Limited":
-                            charData = charData.filter(char => char.limited)
-                            break
-                        case "Standard":
-                            charData = charData.filter(char => !char.limited)
-                            break
-                    }
-                    if (checkedCharSelected.value == "Selected") charData = charData.filter(char => getCharSelected(char))
-                    return { key, charData }
-                })
-                filteredGroupedCharData = filteredGroupedCharData.filter(({ charData }) => charData.length > 0)
-                return filteredGroupedCharData
-            })
-
             const gachasDivRef = useTemplateRef('gachas-div')
             const charsGridRef = useTemplateRef('chars-grid')
             const gachasDivResizeObserver = new ResizeObserver(entries => {
@@ -655,6 +637,11 @@
                 }
                 else isGachaCardView.value = false
             })
+            watch(gachasDivRef, (newValue, oldValue) => {
+                if (newValue) gachasDivResizeObserver.observe(newValue)
+                if (oldValue) gachasDivResizeObserver.disconnect()
+            })
+            
             const upperDivRef = useTemplateRef('upper-div')
             const upperButtonsDivRef = useTemplateRef('upper-buttons-div')
             const upperDivResizeObserver = new ResizeObserver(entries => {
@@ -673,10 +660,6 @@
             watch(upperDivRef, (newValue, oldValue) => {
                 if (newValue) upperDivResizeObserver.observe(newValue)
                 if (oldValue) upperDivResizeObserver.disconnect()
-            })
-            watch(gachasDivRef, (newValue, oldValue) => {
-                if (newValue) gachasDivResizeObserver.observe(newValue)
-                if (oldValue) gachasDivResizeObserver.disconnect()
             })
 
             return {
