@@ -129,7 +129,7 @@
                 <div class="overflow-x-hidden position-relative" ref="gachas-div" style="--gacha-image-width: 400px; --gacha-period-width: 20em; --char-width: 100px;">
                     <div v-if="isGachaCardView" style="--gacha-card-width: min(100%, max(var(--gacha-image-width), var(--gacha-period-width)));">
                         <div class="d-grid overflow-x-hidden p-2 gap-2" style="grid-template-columns: repeat(auto-fill, minmax(var(--gacha-card-width), 1fr)); place-content: start space-between; place-items: stretch center;">
-                            <template v-for="{key, gachas} in filteredGroupedGachaData">
+                            <template v-for="{key, gachas} in orderedGroupedGachaData">
                                 <div class="card" style="width: var(--gacha-card-width);">
                                     <img class="card-img-top" :src="key.imgSrc" style="max-width: 100%;">
                                     <div class="card-body">
@@ -145,7 +145,7 @@
                     </div>
                     <div :class="isGachaCardView ? ['invisible', 'position-absolute', 'w-100', 'top-0'] : ''" :style="isGachaCardView ? { height: 0 } : ''">
                         <div class="list-group list-group-flush">
-                            <template v-for="({key, gachas}, index) in filteredGroupedGachaData">
+                            <template v-for="({key, gachas}, index) in orderedGroupedGachaData">
                                 <div v-if="isGachaCardView ? index == 0 : true" class="list-group-item custom-list-group-item">
                                     <div class="d-flex flex-column gap-1">
                                         <div><h5>{{key.nameEn}}</h5></div>
@@ -521,6 +521,57 @@
             provide('getCharSelected', getCharSelected)
             provide('toggleCharSelected', toggleCharSelected)
 
+            const groupedGachaData = computed(() => {
+                let groupedGachaData = gachaData.value.reduce((groupedGachaData, gacha) => {
+                    const { nameEn } = gacha
+                    const nameJa = tokenizer.value ? tokenizer.value.tokenize(gacha.nameJa).map(token => token.reading || token.surface_form).join("") : gacha.nameJa
+                    const pickUps = gacha.pickUp.map(pickUp => charData.value.find(char => char.nameJa == pickUp.name) ?? { nameJa: pickUp.name })
+                    const imgSrc = new URL(gacha.id + '.webp', BANNER_IMG_DIR)
+
+                    const found = groupedGachaData.find(({ key }) => {
+                        return key.nameEn == nameEn && key.nameJa == nameJa && 
+                            key.pickUps.every(char => pickUps.map(char => char.nameJa).includes(char.nameJa)) &&
+                            pickUps.every(char => key.pickUps.map(char => char.nameJa).includes(char.nameJa)) 
+                    })
+                    if (found) {
+                        const { key, gachas } = found
+                        key.imgSrc = imgSrc
+                        gachas.push(gacha)
+                    }
+                    else {
+                        const found = { key: { nameEn, nameJa, pickUps, imgSrc }, gachas: [gacha] }
+                        groupedGachaData.push(found)
+                    }
+                    return groupedGachaData
+                }, [])
+            })
+
+            const orderedGroupedGachaData = computed(() => {
+                const orderedGroupedGachaData = [...groupedGachaData.value]
+                switch (checkedGachaOrder.value) {
+                    case "Revival":
+                        orderedGroupedGachaData.sort((a, b) => {
+                            const [indexA, indexB] = [a, b].map(a => gachaData.value.findIndex(gacha => a.gachas[a.gachas.length - 1] == gacha))
+                            return indexB - indexA
+                        })
+                        break
+                    case "Release":
+                        orderedGroupedGachaData.sort((a, b) => {
+                            let result = 0
+                            const [gachaA, gachaB] = [a, b].map(a => a.gachas.find(gacha => !gacha.revival) ?? a.gachas[0])
+                            result = !gachaB.revival - !gachaA.revival
+                            if (result == 0) {
+                                const [indexA, indexB] = [gachaA, gachaB].map(gachaA => gachaData.value.findIndex(gacha => gachaA == gacha))
+                                result = indexB - indexA
+                            }
+                            return result
+                        })
+                        break
+                }
+
+                return orderedGroupedGachaData.value.filter(({ key }) => key.pickUps.some(char => selectedCharData.value.includes(char)))
+            })
+
             const groupedCharData = computed(() => {
                 let tempCharData = charData.value.toReversed()
                 let groupedCharData
@@ -559,54 +610,6 @@
                 return groupedCharData
             })
 
-            const groupedGachaData = computed(() => {
-                let groupedGachaData = gachaData.value.reduce((groupedGachaData, gacha) => {
-                    const { nameEn } = gacha
-                    const nameJa = tokenizer.value ? tokenizer.value.tokenize(gacha.nameJa).map(token => token.reading || token.surface_form).join("") : gacha.nameJa
-                    const pickUps = gacha.pickUp.map(pickUp => charData.value.find(char => char.nameJa == pickUp.name) ?? { nameJa: pickUp.name })
-                    const imgSrc = new URL(gacha.id + '.webp', BANNER_IMG_DIR)
-
-                    const found = groupedGachaData.find(({ key }) => {
-                        return key.nameEn == nameEn && key.nameJa == nameJa && 
-                            key.pickUps.every(char => pickUps.map(char => char.nameJa).includes(char.nameJa)) &&
-                            pickUps.every(char => key.pickUps.map(char => char.nameJa).includes(char.nameJa)) 
-                    })
-                    if (found) {
-                        const { key, gachas } = found
-                        key.imgSrc = imgSrc
-                        gachas.push(gacha)
-                    }
-                    else {
-                        const found = { key: { nameEn, nameJa, pickUps, imgSrc }, gachas: [gacha] }
-                        groupedGachaData.push(found)
-                    }
-                    return groupedGachaData
-                }, [])
-
-                switch (checkedGachaOrder.value) {
-                    case "Revival":
-                        groupedGachaData.sort((a, b) => {
-                            const [indexA, indexB] = [a, b].map(a => gachaData.value.findIndex(gacha => a.gachas[a.gachas.length - 1] == gacha))
-                            return indexB - indexA
-                        })
-                        break
-                    case "Release":
-                        groupedGachaData.sort((a, b) => {
-                            let result = 0
-                            const [gachaA, gachaB] = [a, b].map(a => a.gachas.find(gacha => !gacha.revival) ?? a.gachas[0])
-                            result = !gachaB.revival - !gachaA.revival
-                            if (result == 0) {
-                                const [indexA, indexB] = [gachaA, gachaB].map(gachaA => gachaData.value.findIndex(gacha => gachaA == gacha))
-                                result = indexB - indexA
-                            }
-                            return result
-                        })
-                        break
-                }
-
-                return groupedGachaData
-            })
-
             const filteredGroupedCharData = computed(() => {
                 let filteredGroupedCharData = groupedCharData.value.map(({ key, charData }) => {
                     if (searchInput.value) charData = charData.filter(char => char.nameJa?.toLowerCase().includes(searchInput.value?.toLowerCase()) || char.nameEn?.toLowerCase().includes(searchInput.value?.toLowerCase()))
@@ -625,8 +628,22 @@
                 return filteredGroupedCharData
             })
 
-            const filteredGroupedGachaData = computed(() => {
-                return groupedGachaData.value.filter(({ key }) => key.pickUps.some(char => selectedCharData.value.includes(char)))
+            const filteredGroupedCharData = computed(() => {
+                let filteredGroupedCharData = groupedCharData.value.map(({ key, charData }) => {
+                    if (searchInput.value) charData = charData.filter(char => char.nameJa?.toLowerCase().includes(searchInput.value?.toLowerCase()) || char.nameEn?.toLowerCase().includes(searchInput.value?.toLowerCase()))
+                    switch(checkedCharAvailability.value) {
+                        case "Limited":
+                            charData = charData.filter(char => char.limited)
+                            break
+                        case "Standard":
+                            charData = charData.filter(char => !char.limited)
+                            break
+                    }
+                    if (checkedCharSelected.value == "Selected") charData = charData.filter(char => getCharSelected(char))
+                    return { key, charData }
+                })
+                filteredGroupedCharData = filteredGroupedCharData.filter(({ charData }) => charData.length > 0)
+                return filteredGroupedCharData
             })
 
             const gachasDivRef = useTemplateRef('gachas-div')
@@ -662,7 +679,7 @@
             })
 
             return {
-                filteredGroupedCharData, filteredGroupedGachaData,selectedCharData,
+                filteredGroupedCharData, orderedGroupedGachaData, selectedCharData,
                 userDataReady, presets, selectedPresetIndex, editingPresetIndex, editingPresetNameInput,
                 isCharView, searchInput, checkedCharAvailability, checkedCharOrder, checkedCharSelected,
                 checkedGachaOrder, isGachaCardView,
