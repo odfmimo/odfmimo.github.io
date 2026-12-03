@@ -570,7 +570,7 @@
                         break
                 }
 
-                return orderedGroupedGachaData.value.filter(({ key }) => key.pickUps.some(char => selectedCharData.value.includes(char)))
+                return orderedGroupedGachaData.filter(({ key }) => key.pickUps.some(char => selectedCharData.value.includes(char)))
             })
 
             const groupedCharData = computed(() => {
