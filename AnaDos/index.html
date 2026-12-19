@@ -131,7 +131,7 @@
                 </div>
             </div>
             <div v-else class="d-flex flex-column gap-1 overflow-x-hidden">
-                <div class="p-2 overflow-x-hidden overflow-y-scroll" style="height: 160px;">
+                <div class="p-2 overflow-x-hidden" style="height: 160px; scrollbar-gutter: stable;">
                     <chars-grid :chars="selectedCharData.toReversed()" class="gap-2" style="--char-width: 75px;"></chars-grid>
                 </div>
                 <div>
