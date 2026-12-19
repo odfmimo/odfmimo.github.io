@@ -463,9 +463,9 @@
                         const pageTitle = chars[index]
                         const { content } = charPages[index]
                         const charNameMatch = content.match(/\|\s*character-name\s*=([\s\S]*?)\|/)
-                        const charName = charNameMatch[1].trim()
+                        const charName = charNameMatch?.[1]?.trim() ?? pageTitle.replace(/\([\s\S]*/g, "")
                         const charTitleMatch = content.match(/\|\s*character-title\s*=([\s\S]*?)\|/)
-                        const charTitle = charTitleMatch[1].trim()
+                        const charTitle = charTitleMatch?.[1]?.trim()
                         return { fsChar, pageTitle, charName, charTitle }
                     })
                 }
@@ -548,7 +548,7 @@
                     const wikiFsChar = wiki.fsChar.replace(/[^\p{L}\p{N}]/gu, "")
                     const wikiPageTitle = wiki.pageTitle.replace(/[^\p{L}\p{N}]/gu, "")
                     const wikiCharName = wiki.charName.replace(/[^\p{L}\p{N}]/gu, "")
-                    const wikiCharNameAlt = wiki.pageTitle.replace(/\([\s\S]*?\)/g, "").replace(/[^\p{L}\p{N}]/gu, "")
+                    const wikiCharNameAlt = wiki.pageTitle.replace(/\([\s\S]*/g, "").replace(/[^\p{L}\p{N}]/gu, "")
                     const wikiCharTitle = wiki.charTitle.replace(/[^\p{L}\p{N}]/gu, "")
                     const foundChar = tempCharData.find(char => {
                         const nameEn = char.gachaChar.nameEn.replace(/[^\p{L}\p{N}]/gu, "")
@@ -683,27 +683,28 @@
 
             const groupedGachaData = computed(() => {
                 let groupedGachaData = gachaData.value.reduce((groupedGachaData, gacha) => {
-                    const { nameEn } = gacha
+                    const nameEn = gacha.nameEn
                     const nameJa = tokenizer.value ? tokenizer.value.tokenize(gacha.nameJa).map(token => token.reading || token.surface_form).join("") : gacha.nameJa
-                    const pickUps = gacha.pickUp.map(pickUp => charData.value.find(char => char.gachaChar?.nameJa == pickUp.name) ?? { nameJa: pickUp.name })
-                    const imgSrc = new URL(gacha.id + '.webp', BANNER_IMG_DIR)
+                    const pickUps = gacha.pickUp.map(pickUp => pickUp.name)
 
                     const found = groupedGachaData.find(({ key }) => {
                         return key.nameEn == nameEn && key.nameJa == nameJa && 
-                            key.pickUps.every(char => pickUps.find(char_ => char_.gachaChar?.nameJa == char.gachaChar?.nameJa)) &&
-                            pickUps.every(char => key.pickUps.map(char_ => char_.gachaChar?.nameJa == char.gachaChar?.nameJa)) 
+                            key.pickUps.every(name => pickUps.find(name_ => name == name_)) &&
+                            pickUps.every(name => key.pickUps.find(name_ => name == name_)) 
                     })
                     if (found) {
-                        const { key, gachas } = found
-                        key.imgSrc = imgSrc
-                        gachas.push(gacha)
+                        found.gachas.push(gacha)
                     }
                     else {
+                        const imgSrc = new URL(gacha.id + '.webp', BANNER_IMG_DIR)
                         const found = { key: { nameEn, nameJa, pickUps, imgSrc }, gachas: [gacha] }
                         groupedGachaData.push(found)
                     }
                     return groupedGachaData
                 }, [])
+                for (const { key, gachas } of groupedGachaData) {
+                    key.pickUps = key.pickUps.map(name => charData.value.find(char => char.gachaChar?.nameJa == name) ?? { nameJa: name })
+                }
                 return groupedGachaData
             })
 
