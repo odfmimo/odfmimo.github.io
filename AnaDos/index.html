@@ -182,15 +182,18 @@
 
     <template id="char-template">
         <div class="d-flex align-items-center justify-content-center">
-            <div class="position-relative p-1 w-100 h-100" :class="{ 'opacity-50': !isSelected }" @click="clickHandler" :title="char.nameEn">
-                <img class="object-fit-contain w-100 h-100" :src="charImgSrc" :alt="char.nameEn">
-                <span v-if="rarityColor" class="position-absolute top-0 start-0 badge" style="font-size: 0.5rem;" :style="`background-color: ${rarityColor};`">☆{{char.rarity}}</span>
+            <div class="position-relative p-1 w-100 h-100" :class="{ 'opacity-50': !isSelected }" @click="clickHandler" :title="charTitle">
+                <img class="object-fit-contain w-100 h-100" :src="charImgSrc" :alt="charTitle">
+                <span v-if="rarityColor" class="position-absolute top-0 start-0 badge" style="font-size: 0.5rem;" :style="`background-color: ${rarityColor};`">☆{{char.gachaChar.rarity}}</span>
                 <span v-if="classImgSrc" class="position-absolute top-0 end-0 badge rounded-pill text-bg-secondary" style="font-size: 0.5rem;">
                     <div style="width: 1em; height: 1em;">
                         <img class="position-absolute top-50 start-50 translate-middle object-fit-contain" :src="classImgSrc" style="width: 1.2em; height: 1.2em;">
                     </div>
                 </span>
-                <span v-if="char.limited" class="position-absolute bottom-0 end-0 badge text-bg-danger" style="font-size: 0.5rem;">Limited</span>
+                <span v-if="char.gachaChar.limited" class="position-absolute bottom-0 end-0 badge text-bg-danger" style="font-size: 0.5rem;">Limited</span>
+                <!-- <span class="position-absolute bottom-0 start-0" style="font-size: 0.5rem;">
+                    <span v-if="char.youkai?.startRank == 1 || char.youkai?.hasRankUp" style="color: silver;">⬤</span>
+                </span> -->
             </div>
         </div>
     </template>
@@ -245,11 +248,12 @@
     createApp({
         setup() {
             const gachaData = ref([])
-            const charData = ref([])
+            const gachaCharData = ref([])
 
             const tierData = ref([])
             const wikiData = ref([])
-            const nameMapData = ref([])
+
+            const youkaiData = ref([])
 
             const userDataReady = ref()
             const presets = ref([])
@@ -269,7 +273,7 @@
 
             const tokenizer = shallowRef()
 
-            const charDataPromise = fetch(CHAR_URL).then(response => response.text()).then(text => charData.value = yaml.load(text))
+            const gachaCharDataPromise = fetch(CHAR_URL).then(response => response.text()).then(text => gachaCharData.value = yaml.load(text))
             const gachaDataPromise = fetch(GACHA_URL).then(response => response.text()).then(text => gachaData.value = yaml.load(text))
             kuromoji.createTokenizer().then(tokenizer_ => tokenizer.value = tokenizer_)
 
@@ -333,191 +337,311 @@
                 }
             }
 
-            async function getWikiOasisDocPromise(title) {
-                while (true) {
-                    const response = await fetch("https://anothereidos.wikioasis.org/w/api.php?" + new URLSearchParams({
-                        action: "query",
-                        titles: title,
-                        redirects: 1,
-                        format: "json",
-                        origin: "*"
-                    }))
-                    const data = await response.json()
-                    const to = data.query.redirects?.[0]?.to
-                    if (to) title = to
-                    else break
-                }
-                const response = await fetch("https://anothereidos.wikioasis.org/w/api.php?" + new URLSearchParams({
-                    action: "parse",
-                    page: title,
-                    prop: "parsetree",
-                    format: "json",
-                    origin: "*"
-                }))
-                const data = await response.json()
+            async function getWikiOasisDataPromise(titles) {
+                let tempTitles = titles.join("|").split("|")
+                let normalized = []
+                let redirects = []
+                let pages = []
 
-                const parser = new DOMParser()
-                const parsetree = data?.parse?.parsetree?.["*"]
-                if (parsetree) return { title, doc: parser.parseFromString(parsetree, 'application/xml') }
-            }
-            
-            const tierDataPromise = getWikiOasisDocPromise("Character Power Tier List").then(({ doc }) => {
-                tierData.value = [...doc.querySelector("root").children].reduce((tierData, item) => {
-                    if (item.tagName.toLowerCase() == "h" && item.getAttribute("level") == 2) {
-                        const tier = item.textContent.replace(/^=+|=+$/g, '').trim()
-                        tierData.push({ tier, roles: [] })
-                    }
-                    else if (item.tagName.toLowerCase() == "h" && item.getAttribute("level") == 3) {
-                        const role = item.textContent.replace(/^=+|=+$/g, '').trim()
-                        const { roles } = tierData[tierData.length - 1]
-                        roles.push({ role, fsChars: [] })
-                    }
-                    else if(item.tagName.toLowerCase() == "template") {
-                        const fsChar = item.textContent.trim()
-                        const { roles } = tierData[tierData.length - 1]
-                        const { fsChars } = roles[roles.length - 1]
-                        fsChars.push(fsChar)
-                    }
-                    return tierData
-                }, [])
-            })
-
-            const wikiDataDbRef = FirebaseDatabase.ref(db, "AnaDos/WikiData")
-            const wikiDataPromise = FirebaseDatabase.get(wikiDataDbRef).then(snapshot => {
-                const data = snapshot.val()
-                if (data) {
-                    wikiData.value = data
-                }
-            })
-
-            Promise.all([charDataPromise, tierDataPromise, wikiDataPromise]).then(async () => {
-                let modified = false
-                for (const { roles } of tierData.value) {
-                    for (const { fsChars } of roles) {
-                        for (const fsChar of fsChars) {
-                            let wiki = wikiData.value.find(wiki => wiki.fsChar == fsChar)
-                            if (!wiki) {
-                                try {
-                                    const docChar = await getWikiOasisDocPromise(fsChar).then(({ doc }) => {
-                                        const part = [...doc.querySelectorAll('part')].find(part => part.querySelector('name')?.textContent.trim() == 'char')
-                                        const char = part?.querySelector('value')?.textContent.trim()
-                                        return char
-                                    })
-                                    const { charName, charTitle } = await getWikiOasisDocPromise(docChar).then(({ title,  doc }) => {
-                                        const part = [...doc.querySelectorAll('part')].find(part => part.querySelector('name')?.textContent.trim() == 'character-title')
-                                        const charTitle = part?.querySelector('value')?.textContent.trim() ?? ""
-                                        const charName = title.split("(")[0].trim()
-                                        return { charName, charTitle }
-                                    })
-                                    wiki = { fsChar, docChar, charName, charTitle }
-                                    wikiData.value.push(wiki)
-                                    modified = true
-                                }
-                                catch(error) {
-                                    console.error(fsChar)
-                                    console.error(error)
+                while (tempTitles.length > 0) {
+                    const titles = tempTitles.splice(0, 50).join("|")
+                    let continuation = {}
+                    while (true) {
+                        const response = await fetch("https://anothereidos.wikioasis.org/w/api.php", {
+                            method: "POST",
+                            body: new URLSearchParams({
+                                action: "query",
+                                format: "json",
+                                formatversion: 2,
+                                prop: "revisions",
+                                rvslots: "main",
+                                rvprop: "content",
+                                redirects: 1,
+                                origin: "*",
+                                titles: titles,
+                                ...continuation
+                            })
+                        })
+                        const data = await response.json()
+                        const query = data?.query
+                        if (query) {
+                            if (query.normalized) {
+                                normalized = [...normalized, ...query.normalized]
+                            }
+                            if (query.redirects) {
+                                redirects = [...redirects, ...query.redirects]
+                            }
+                            if (query.pages) {
+                                for (const page of query.pages) {
+                                    const title = page?.title
+                                    const content = page?.revisions?.[0]?.slots?.main?.content
+                                    if (title && content) {
+                                        const found = pages.find(page => page.title == title)
+                                        if (found) {
+                                            found.content = found.content + content
+                                        }
+                                        else {
+                                            pages.push({ title, content })
+                                        }
+                                    }
                                 }
                             }
                         }
+                        if (!data?.continue) break
+                        continuation = data.continue
                     }
                 }
-                if (modified) FirebaseDatabase.set(wikiDataDbRef, [...wikiData.value])
+                
+                const mappedPages = titles.map(title => {
+                    let changedTitle = title
+                    let changed = true
+                    const seenTitles = new Set([title])
+                    while (changed) {
+                        changed = false
+                        const nextTitle = normalized.find(normalized => normalized.from == changedTitle)?.to ?? redirects.find(redirect => redirect.from == changedTitle)?.to
+                        if (nextTitle && !seenTitles.has(nextTitle)) {
+                            changedTitle = nextTitle
+                            changed = true
+                        }
+                    }
+                    const page = pages.find(page => page.title == changedTitle)
+                    return page
+                })
+                return mappedPages
+            }
 
-                let tempCharData = [...charData.value]
+            const wikiDataPromise = getWikiOasisDataPromise(["Character_Power_Tier_List"]).then(async ([data]) => {
+                const rawTierData = data.content
+                if (rawTierData) {
+                    tierData.value = rawTierData.split("\n").reduce((tierData, line) => {
+                        const match = line.trim().match(/^(={1,6})\s*(.*?)\s*\1[ \t]*$/)
+                        if (match) {
+                            const level = match[1].length;
+                            const title = match[2].replace(/\s+/g, ' ').trim()
+                            
+                            if (level == 2) {
+                                tierData.push({ tier: title, roles: [] })
+                            }
+                            else if (level == 3) {
+                                const { roles } = tierData[tierData.length - 1]
+                                roles.push({ role: title, fsChars: [] })
+                            }
+                        }
+                        else {
+                            const matches = line.trim().matchAll(/\{\{([\s\S]*?)\}\}/g)
+                            for (const match of matches) {
+                                const fsChar = match[1].trim()
+                                const { roles } = tierData[tierData.length - 1]
+                                const { fsChars } = roles[roles.length - 1]
+                                fsChars.push(fsChar)
+                            }
+                        }
+                        return tierData
+                    }, [])
+                    
+                    const fsChars = [...new Set(tierData.value.flatMap(({ roles }) => roles.flatMap(({ fsChars }) => fsChars)))]
+                    const fsCharPages = await getWikiOasisDataPromise(fsChars)
+                    const chars = fsCharPages.map(({ title, content }) => {
+                        const match = content.match(/\|\s*char\s*=([\s\S]*?)\|/)
+                        return match[1].trim()
+                    })
+                    const charPages = await getWikiOasisDataPromise(chars)
+                    wikiData.value = fsChars.map((fsChar, index) => {
+                        const pageTitle = chars[index]
+                        const { content } = charPages[index]
+                        const charNameMatch = content.match(/\|\s*character-name\s*=([\s\S]*?)\|/)
+                        const charName = charNameMatch[1].trim()
+                        const charTitleMatch = content.match(/\|\s*character-title\s*=([\s\S]*?)\|/)
+                        const charTitle = charTitleMatch[1].trim()
+                        return { fsChar, pageTitle, charName, charTitle }
+                    })
+                }
+            })
+
+            const youkaiDataPromise = Promise.all([fetch("https://you-kai.net/characters/__data.json"), fetch("https://you-kai.net/en/characters/__data.json")])
+                .then(responses => Promise.all(responses.map(response => response.json()))).then(data => {
+                    function resolve(nodes, index = 0) {
+                        const value = nodes[index]
+                        if (Array.isArray(value)) {
+                            return value.map((item) => resolve(nodes, item));
+                        }
+                        if (value && typeof value === "object") {
+                            const result = {}
+                            for (const [key, index] of Object.entries(value)) {
+                                result[key] = resolve(nodes, index)
+                            }
+                            return result
+                        }
+                        return value
+                    }
+
+                    youkaiData.value = data.map(data => {
+                        const charNodes = data?.nodes?.[2]?.data
+                        const result = resolve(charNodes)
+
+                        return result
+                    }).reduce((youkaiData, data) => {
+                        for (const character of data.characters) {
+                            const found = youkaiData.characters.find(({ id }) => character.id == id)
+                            if (found) {
+                                for (const key of Object.keys(found)) {
+                                    if (key in character) {
+                                        if (Array.isArray(found[key])) {
+                                            found[key] = [...found[key], ...character[key]]
+                                        }
+                                        else if (typeof found[key] === "object") {
+                                            found[key] = {...found[key], ...character[key]}
+                                        }
+                                    }
+                                }
+                            }
+                            else {
+                                youkaiData.characters.push(character)
+                            }
+                        }
+                        return youkaiData
+                    })
+                })
+
+            
+            const charData = computed(() => {
+                const charData = gachaCharData.value.map(gachaChar => ({ gachaChar }))
+
+                if (youkaiData.value.characters) {
+                    let tempYoukaiCharacterData = [...youkaiData.value.characters]
+                    for (const char of charData) {
+                        const nameEn = char.gachaChar.nameEn.replace(/[^\p{L}\p{N}]/gu, "")
+                        const nameJa = char.gachaChar.nameJa.replace(/[^\p{L}\p{N}]/gu, "")
+                        const foundYoukai = tempYoukaiCharacterData.find(youkai => {
+                            const youkaiNameEn = youkai.name.en.replace(/[^\p{L}\p{N}]/gu, "")
+                            const youkaiTitleEn = youkai.title?.en?.replace(/[^\p{L}\p{N}]/gu, "")
+                            const youkaiNameJa = youkai.name.ja.replace(/[^\p{L}\p{N}]/gu, "")
+                            const youkaiTitleJa = youkai.title?.ja?.replace(/[^\p{L}\p{N}]/gu, "")
+                            if (youkai.isBase && nameEn == youkaiNameEn) return true
+                            if (youkai.isBase && nameJa == youkaiNameJa) return true
+                            if (youkaiNameEn && nameEn?.includes(youkaiNameEn) && youkaiTitleEn && nameEn?.includes(youkaiTitleEn)) return true
+                            if (youkaiNameJa && nameJa?.includes(youkaiNameJa) && youkaiTitleJa && nameJa?.includes(youkaiTitleJa)) return true
+                        })
+                        if (foundYoukai) {
+                            char.youkai = foundYoukai
+                            tempYoukaiCharacterData = tempYoukaiCharacterData.filter(youkai => youkai != foundYoukai)
+                        }
+                    }
+                }
+
+                let tempCharData = [...charData]
                 let tempWikiData = []
                 for (const wiki of wikiData.value) {
                     const wikiFsChar = wiki.fsChar.replace(/[^\p{L}\p{N}]/gu, "")
-                    const wikiDocChar = wiki.docChar.replace(/[^\p{L}\p{N}]/gu, "")
+                    const wikiPageTitle = wiki.pageTitle.replace(/[^\p{L}\p{N}]/gu, "")
                     const wikiCharName = wiki.charName.replace(/[^\p{L}\p{N}]/gu, "")
+                    const wikiCharNameAlt = wiki.pageTitle.replace(/\([\s\S]*?\)/g, "").replace(/[^\p{L}\p{N}]/gu, "")
                     const wikiCharTitle = wiki.charTitle.replace(/[^\p{L}\p{N}]/gu, "")
-                    const found = tempCharData.find(char => {
-                        const nameEn = char.nameEn.replace(/[^\p{L}\p{N}]/gu, "")
+                    const foundChar = tempCharData.find(char => {
+                        const nameEn = char.gachaChar.nameEn.replace(/[^\p{L}\p{N}]/gu, "")
                         if (wikiFsChar && wikiFsChar == nameEn) return true
-                        if (wikiDocChar && wikiDocChar == nameEn) return true
-                        if (nameEn?.includes(wikiCharName) && nameEn?.includes(wikiCharTitle)) return true
+                        if (wikiPageTitle && wikiPageTitle == nameEn) return true
+                        if (nameEn.includes(wikiCharName) && wikiCharTitle && nameEn.includes(wikiCharTitle)) return true
+                        if (nameEn.includes(wikiCharNameAlt) && wikiCharTitle && nameEn.includes(wikiCharTitle)) return true
+
+                        if (char.youkai) {
+                            const youkaiNameEn = char.youkai.name.en.replace(/[^\p{L}\p{N}]/gu, "")
+                            const youkaiTitleEn = char.youkai.title?.en?.replace(/[^\p{L}\p{N}]/gu, "")
+                            if (youkaiTitleEn && wikiCharTitle && youkaiTitleEn == wikiCharTitle) return true
+                        }
                     })
-                    if (found) {
-                        nameMapData.value.push({ wiki, char: found })
-                        tempCharData = tempCharData.filter(char => char != found)
+                    if (foundChar) {
+                        foundChar.wiki = wiki
+                        tempCharData = tempCharData.filter(char => char != foundChar)
                     }
                     else tempWikiData.push(wiki)
                 }
 
-                async function getHash(url) {
-                    try {
-                        const image = new Image()
-                        image.crossOrigin = true
-                        await new Promise ((resolve, reject) => {
-                            image.onload = resolve
-                            image.onerror = reject
-                            image.src = url
-                        })
-                        const hash = await phash(image, 8)
-                        return hash
-                    }
-                    catch (e) { return }
-                }
-
-                let tempCharHashData = []
-                for (const char of tempCharData) {
-                    const hash = await getHash(new URL(char.image, CHAR_IMG_DIR))
-                    if (hash) tempCharHashData.push({ char, hash })
-                }
-                let tempWikiHashData = []
-                for (const wiki of tempWikiData) {
-                    const wikiCharDistance = []
-                    const url = await fetch(`https://anothereidos.wikioasis.org/w/api.php?action=query&titles=File:FS_${wiki.docChar.toLowerCase()}.png&prop=imageinfo&iiprop=url&format=json&origin=*`).then(response => response.json()).then(data => {
-                        const url = [...Object.values(data.query.pages ?? {})][0]?.imageinfo?.[0]?.url
-                        return url
-                    })
-                    const hash = await getHash(url)
-                    if (hash) tempWikiHashData.push({ wiki, hash })
-                }
-                let tempWikiCharDistanceData = tempWikiHashData.map(wikiHash => {
-                    return tempCharHashData.map(charHash => {
-                        const distance = wikiHash.hash.hammingDistance(charHash.hash)
-                        return { wiki: wikiHash.wiki, char: charHash.char, distance }
-                    })
-                }).flat()
-                while (tempWikiCharDistanceData.length > 0) {
-                    const found = tempWikiCharDistanceData.reduce((minWikiCharDistance, wikiCharDistance) => (wikiCharDistance.distance < minWikiCharDistance.distance ? wikiCharDistance : minWikiCharDistance))
-                    if (!found || found.distance > 8) break
-                    else {
-                        const { wiki, char } = found
-                        nameMapData.value.push({ wiki, char })
-                        tempWikiCharDistanceData = tempWikiCharDistanceData.filter(wikiCharDistance => wikiCharDistance.char != found.char || wikiCharDistance.wiki != found.wiki)
-                    }
-                }
+                return charData
             })
+
+            // Promise.all([charDataPromise, wikiDataPromise, youkaiDataPromise]).then(async () => {
+                // async function getHash(url) {
+                //     try {
+                //         const image = new Image()
+                //         image.crossOrigin = true
+                //         await new Promise ((resolve, reject) => {
+                //             image.onload = resolve
+                //             image.onerror = reject
+                //             image.src = url
+                //         })
+                //         const hash = await phash(image, 8)
+                //         return hash
+                //     }
+                //     catch (e) { return }
+                // }
+
+                // let tempCharHashData = []
+                // for (const char of tempCharData) {
+                //     const hash = await getHash(new URL(char.image, CHAR_IMG_DIR))
+                //     if (hash) tempCharHashData.push({ char, hash })
+                // }
+                // let tempWikiHashData = []
+                // for (const wiki of tempWikiData) {
+                //     const wikiCharDistance = []
+                //     const url = await fetch(`https://anothereidos.wikioasis.org/w/api.php?action=query&titles=File:FS_${wiki.pageTitle.toLowerCase()}.png&prop=imageinfo&iiprop=url&format=json&origin=*`).then(response => response.json()).then(data => {
+                //         const url = [...Object.values(data.query.pages ?? {})][0]?.imageinfo?.[0]?.url
+                //         return url
+                //     })
+                //     const hash = await getHash(url)
+                //     if (hash) tempWikiHashData.push({ wiki, hash })
+                // }
+                // let tempWikiCharDistanceData = tempWikiHashData.map(wikiHash => {
+                //     return tempCharHashData.map(charHash => {
+                //         const distance = wikiHash.hash.hammingDistance(charHash.hash)
+                //         return { wiki: wikiHash.wiki, char: charHash.char, distance }
+                //     })
+                // }).flat()
+                // while (tempWikiCharDistanceData.length > 0) {
+                //     const found = tempWikiCharDistanceData.reduce((minWikiCharDistance, wikiCharDistance) => (wikiCharDistance.distance < minWikiCharDistance.distance ? wikiCharDistance : minWikiCharDistance))
+                //     if (!found || found.distance > 8) break
+                //     else {
+                //         const { wiki, char } = found
+                //         nameMapData.value.push({ wiki, char })
+                //         tempWikiCharDistanceData = tempWikiCharDistanceData.filter(wikiCharDistance => wikiCharDistance.char != found.char || wikiCharDistance.wiki != found.wiki)
+                //     }
+                // }
+            // })
             
             function getCharSelected(char) {
-                let selectedCharNames
-                if (selectedPresetIndex.value == null) {
-                    selectedCharNames = tempSelectedCharNames.value
+                if (char.gachaChar) {
+                    let selectedCharNames
+                    if (selectedPresetIndex.value == null) {
+                        selectedCharNames = tempSelectedCharNames.value
+                    }
+                    else {
+                        const preset = presets.value[selectedPresetIndex.value]
+                        selectedCharNames = preset.selectedCharNames
+                    }
+                    if (selectedCharNames?.length > 0) return selectedCharNames.includes(char.gachaChar?.nameJa)
+                    else return true
                 }
-                else {
-                    const preset = presets.value[selectedPresetIndex.value]
-                    selectedCharNames = preset.selectedCharNames
-                }
-                if (selectedCharNames?.length > 0) return selectedCharNames.includes(char.nameJa)
-                else return true
+                return false
             }
             function toggleCharSelected(char) {
-                if (char.nameJa) {
-                    if (userDataReady.value) {
-                        if (isCharView.value) {
-                            if (selectedPresetIndex.value == null) {
-                                if (tempSelectedCharNames.value.includes(char.nameJa)) tempSelectedCharNames.value = tempSelectedCharNames.value.filter(name => name != char.nameJa)
-                                else tempSelectedCharNames.value.push(char.nameJa)
-                            }
-                            else {
-                                const preset = presets.value[selectedPresetIndex.value]
-                                if (!preset.selectedCharNames) preset.selectedCharNames = []
-                                if (preset.selectedCharNames.includes(char.nameJa)) preset.selectedCharNames = preset.selectedCharNames.filter(name => name != char.nameJa)
-                                else preset.selectedCharNames.push(char.nameJa)
-                                FirebaseDatabase.update(userDataDbRef, {
-                                    presets: [...presets.value]
-                                })
+                if (char.gachaChar) {
+                    const nameJa = char.gachaChar.nameJa
+                    if (nameJa) {
+                        if (userDataReady.value) {
+                            if (isCharView.value) {
+                                if (selectedPresetIndex.value == null) {
+                                    if (tempSelectedCharNames.value.includes(nameJa)) tempSelectedCharNames.value = tempSelectedCharNames.value.filter(name => name != nameJa)
+                                    else tempSelectedCharNames.value.push(nameJa)
+                                }
+                                else {
+                                    const preset = presets.value[selectedPresetIndex.value]
+                                    if (!preset.selectedCharNames) preset.selectedCharNames = []
+                                    if (preset.selectedCharNames.includes(nameJa)) preset.selectedCharNames = preset.selectedCharNames.filter(name => name != nameJa)
+                                    else preset.selectedCharNames.push(nameJa)
+                                    FirebaseDatabase.update(userDataDbRef, {
+                                        presets: [...presets.value]
+                                    })
+                                }
                             }
                         }
                     }
@@ -548,13 +672,13 @@
                 let groupedGachaData = gachaData.value.reduce((groupedGachaData, gacha) => {
                     const { nameEn } = gacha
                     const nameJa = tokenizer.value ? tokenizer.value.tokenize(gacha.nameJa).map(token => token.reading || token.surface_form).join("") : gacha.nameJa
-                    const pickUps = gacha.pickUp.map(pickUp => charData.value.find(char => char.nameJa == pickUp.name) ?? { nameJa: pickUp.name })
+                    const pickUps = gacha.pickUp.map(pickUp => charData.value.find(char => char.gachaChar.nameJa == pickUp.name) ?? { nameJa: pickUp.name })
                     const imgSrc = new URL(gacha.id + '.webp', BANNER_IMG_DIR)
 
                     const found = groupedGachaData.find(({ key }) => {
                         return key.nameEn == nameEn && key.nameJa == nameJa && 
-                            key.pickUps.every(char => pickUps.map(char => char.nameJa).includes(char.nameJa)) &&
-                            pickUps.every(char => key.pickUps.map(char => char.nameJa).includes(char.nameJa)) 
+                            key.pickUps.every(char => pickUps.map(char => char.gachaChar.nameJa).includes(char.gachaChar.nameJa)) &&
+                            pickUps.every(char => key.pickUps.map(char => char.gachaChar.nameJa).includes(char.gachaChar.nameJa)) 
                     })
                     if (found) {
                         const { key, gachas } = found
@@ -597,13 +721,16 @@
             })
 
             function getCharFiltered(char) {
-                if (searchInput.value) {
-                    if (!(char.nameJa?.toLowerCase().includes(searchInput.value?.toLowerCase()) || char.nameEn?.toLowerCase().includes(searchInput.value?.toLowerCase()))) return false
+                if (char.gachaChar) {
+                    if (searchInput.value) {
+                        if (!(char.gachaChar.nameJa?.toLowerCase().includes(searchInput.value?.toLowerCase()) || char.gachaChar.nameEn?.toLowerCase().includes(searchInput.value?.toLowerCase()))) return false
+                    }
+                    if (checkedCharAvailability.value == "Limited" && !char.gachaChar.limited) return false
+                    if (checkedCharAvailability.value == "Standard" && char.gachaChar.limited) return false
+                    if (checkedCharSelected.value == "Selected" && !getCharSelected(char)) return false
+                    return true
                 }
-                if (checkedCharAvailability.value == "Limited" && !char.limited) return false
-                if (checkedCharAvailability.value == "Standard" && char.limited) return false
-                if (checkedCharSelected.value == "Selected" && !getCharSelected(char)) return false
-                return true
+                return false
             }
 
             const filteredCharData = computed(() => {
@@ -611,9 +738,8 @@
             })
 
             const filteredRarityGroupedCharData = computed(() => {
-                let filteredRarityGroupedCharData = [...Map.groupBy(filteredCharData.value.toReversed(), ({ rarity }) => rarity > 6 ? 0 : rarity)].map(([rarity, charData]) => ({ rarity, color: RARITY_COLORS[rarity], charData }))
+                let filteredRarityGroupedCharData = [...Map.groupBy(filteredCharData.value.toReversed(), char => char.gachaChar.rarity > 6 ? 0 : char.gachaChar.rarity)].map(([rarity, charData]) => ({ rarity, color: RARITY_COLORS[rarity], charData }))
                 filteredRarityGroupedCharData.sort((a, b) => b.rarity - a.rarity)
-                console.log(filteredRarityGroupedCharData)
                 return filteredRarityGroupedCharData
             })
 
@@ -626,16 +752,15 @@
                             return {
                                 role,
                                 charData : fsChars.map(fsChar => {
-                                    const nameMap = nameMapData.value.find(nameMap => nameMap.wiki.fsChar == fsChar)
-                                    if (nameMap) {
-                                        tempCharData = tempCharData.filter(char => char != nameMap.char)
-                                        return nameMap.char
+                                    const char = charData.value.find(char => char.wiki?.fsChar == fsChar)
+                                    if (char) {
+                                        tempCharData = tempCharData.filter(char_ => char_ != char)
+                                        return char
                                     }
                                     else {
                                         const wiki = wikiData.value.find(wiki => wiki.fsChar == fsChar)
-                                        if (wiki) return { nameEn: wiki.docChar + '\n' + wiki.charName + '\n' + wiki.charTitle }
+                                        return { fsChar, wiki }
                                     }
-                                    return { nameEn: fsChar }
                                 })
                             }
                         })
@@ -711,15 +836,16 @@
             const getCharSelected = inject('getCharSelected')
             const toggleCharSelected = inject('toggleCharSelected')
 
-            const charImgSrc = computed(() => char.value.image ? new URL(char.value.image, CHAR_IMG_DIR) : null)
-            const classImgSrc = computed(() => char.value.class ? new URL(char.value.class + '.png', CLASS_IMG_DIR) : null)
-            const rarityColor = computed(() => char.value.rarity != null ? RARITY_COLORS[char.value.rarity] : null)
+            const charImgSrc = computed(() => char.value.gachaChar?.image ? new URL(char.value.gachaChar.image, CHAR_IMG_DIR) : null)
+            const classImgSrc = computed(() => char.value.gachaChar?.class ? new URL(char.value.gachaChar.class + '.png', CLASS_IMG_DIR) : null)
+            const rarityColor = computed(() => char.value.gachaChar?.rarity != null ? RARITY_COLORS[char.value.gachaChar.rarity] : null)
             const isSelected = computed(() => getCharSelected(char.value))
+            const charTitle = computed(() => char.value.gachaChar?.nameEn ?? char.value.fsChar)
             function clickHandler(event) {
                 toggleCharSelected(char.value)
             }
             return {
-                char, charImgSrc, rarityColor, classImgSrc, isSelected,
+                char, charImgSrc, rarityColor, classImgSrc, isSelected, charTitle,
                 clickHandler
             }
         },
