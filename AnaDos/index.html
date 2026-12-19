@@ -190,7 +190,7 @@
                         <img class="position-absolute top-50 start-50 translate-middle object-fit-contain" :src="classImgSrc" style="width: 1.2em; height: 1.2em;">
                     </div>
                 </span>
-                <span v-if="char.gachaChar.limited" class="position-absolute bottom-0 end-0 badge text-bg-danger" style="font-size: 0.5rem;">Limited</span>
+                <span v-if="char.gachaChar?.limited" class="position-absolute bottom-0 end-0 badge text-bg-danger" style="font-size: 0.5rem;">Limited</span>
                 <!-- <span class="position-absolute bottom-0 start-0" style="font-size: 0.5rem;">
                     <span v-if="char.youkai?.startRank == 1 || char.youkai?.hasRankUp" style="color: silver;">⬤</span>
                 </span> -->
@@ -347,9 +347,22 @@
                     const titles = tempTitles.splice(0, 50).join("|")
                     let continuation = {}
                     while (true) {
-                        const response = await fetch("https://anothereidos.wikioasis.org/w/api.php", {
-                            method: "POST",
-                            body: new URLSearchParams({
+                        // const response = await fetch("https://anothereidos.wikioasis.org/w/api.php", {
+                        //     method: "POST",
+                        //     body: new URLSearchParams({
+                        //         action: "query",
+                        //         format: "json",
+                        //         formatversion: 2,
+                        //         prop: "revisions",
+                        //         rvslots: "main",
+                        //         rvprop: "content",
+                        //         redirects: 1,
+                        //         origin: "*",
+                        //         titles: titles,
+                        //         ...continuation
+                        //     })
+                        // })
+                        const response = await fetch("https://anothereidos.wikioasis.org/w/api.php?" + new URLSearchParams({
                                 action: "query",
                                 format: "json",
                                 formatversion: 2,
@@ -361,7 +374,7 @@
                                 titles: titles,
                                 ...continuation
                             })
-                        })
+                        )
                         const data = await response.json()
                         const query = data?.query
                         if (query) {
@@ -672,13 +685,13 @@
                 let groupedGachaData = gachaData.value.reduce((groupedGachaData, gacha) => {
                     const { nameEn } = gacha
                     const nameJa = tokenizer.value ? tokenizer.value.tokenize(gacha.nameJa).map(token => token.reading || token.surface_form).join("") : gacha.nameJa
-                    const pickUps = gacha.pickUp.map(pickUp => charData.value.find(char => char.gachaChar.nameJa == pickUp.name) ?? { nameJa: pickUp.name })
+                    const pickUps = gacha.pickUp.map(pickUp => charData.value.find(char => char.gachaChar?.nameJa == pickUp.name) ?? { nameJa: pickUp.name })
                     const imgSrc = new URL(gacha.id + '.webp', BANNER_IMG_DIR)
 
                     const found = groupedGachaData.find(({ key }) => {
                         return key.nameEn == nameEn && key.nameJa == nameJa && 
-                            key.pickUps.every(char => pickUps.map(char => char.gachaChar.nameJa).includes(char.gachaChar.nameJa)) &&
-                            pickUps.every(char => key.pickUps.map(char => char.gachaChar.nameJa).includes(char.gachaChar.nameJa)) 
+                            key.pickUps.every(char => pickUps.find(char_ => char_.gachaChar?.nameJa == char.gachaChar?.nameJa)) &&
+                            pickUps.every(char => key.pickUps.map(char_ => char_.gachaChar?.nameJa == char.gachaChar?.nameJa)) 
                     })
                     if (found) {
                         const { key, gachas } = found
@@ -721,16 +734,11 @@
             })
 
             function getCharFiltered(char) {
-                if (char.gachaChar) {
-                    if (searchInput.value) {
-                        if (!(char.gachaChar.nameJa?.toLowerCase().includes(searchInput.value?.toLowerCase()) || char.gachaChar.nameEn?.toLowerCase().includes(searchInput.value?.toLowerCase()))) return false
-                    }
-                    if (checkedCharAvailability.value == "Limited" && !char.gachaChar.limited) return false
-                    if (checkedCharAvailability.value == "Standard" && char.gachaChar.limited) return false
-                    if (checkedCharSelected.value == "Selected" && !getCharSelected(char)) return false
-                    return true
-                }
-                return false
+                if (searchInput.value && (!char.gachaChar || [char.gachaChar.nameJa, char.gachaChar.nameEn].every(name => !name?.toLowerCase().includes(searchInput.value?.toLowerCase())))) return false
+                if (checkedCharAvailability.value == "Limited" && (!char.gachaChar || !char.gachaChar.limited)) return false
+                if (checkedCharAvailability.value == "Standard" && (!char.gachaChar || char.gachaChar.limited)) return false
+                if (checkedCharSelected.value == "Selected" && (!char.gachaChar || !getCharSelected(char))) return false
+                return true
             }
 
             const filteredCharData = computed(() => {
@@ -840,7 +848,7 @@
             const classImgSrc = computed(() => char.value.gachaChar?.class ? new URL(char.value.gachaChar.class + '.png', CLASS_IMG_DIR) : null)
             const rarityColor = computed(() => char.value.gachaChar?.rarity != null ? RARITY_COLORS[char.value.gachaChar.rarity] : null)
             const isSelected = computed(() => getCharSelected(char.value))
-            const charTitle = computed(() => char.value.gachaChar?.nameEn ?? char.value.fsChar)
+            const charTitle = computed(() => char.value.gachaChar?.nameEn ?? char.value.nameJa ?? char.value.fsChar)
             function clickHandler(event) {
                 toggleCharSelected(char.value)
             }
