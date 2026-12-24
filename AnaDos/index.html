@@ -47,9 +47,11 @@
         </div>
         <div class="d-flex gap-1 flex-column">
             <div class="d-flex gap-3">
-                <div>
-                    <input type="checkbox" class="btn-check" id="input-char-view" v-model="isCharView">
-                    <label class="btn btn-outline-danger" for="input-char-view">Characters</label>
+                <div class="btn-group">
+                    <template v-for="(mode, index) in ['Banners', 'Characters']">
+                        <input :id="`input-gacha-mode-${index}`" type="radio" class="btn-check" :value="mode" v-model="checkedViewMode">
+                        <label :for="`input-gacha-mode-${index}`" class="btn btn-outline-danger">{{mode}}</label>
+                    </template>
                 </div>
                 <div v-if="userDataReady" class="btn-group ms-auto">
                     <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -72,7 +74,7 @@
                     </ul>
                 </div>
             </div>
-            <div v-if="isCharView" class="d-flex flex-column gap-1 overflow-x-hidden">
+            <div v-if="checkedViewMode == 'Characters'" class="d-flex flex-column gap-1 overflow-x-hidden">
                 <div class="d-grid column-gap-3 row-gap-1" ref="upper-div">
                     <div style="grid-area: input-div">
                         <input type="search" class="form-control shadow-none" style="width: 15em;" v-model="searchInput">
@@ -130,15 +132,21 @@
                     </div>
                 </div>
             </div>
-            <div v-else class="d-flex flex-column gap-1 overflow-x-hidden">
+            <div v-if="checkedViewMode == 'Banners'" class="d-flex flex-column gap-1 overflow-x-hidden">
                 <div class="p-2 overflow-x-hidden" style="height: 160px; scrollbar-gutter: stable;">
                     <chars-grid :chars="selectedCharData.toReversed()" class="gap-2" style="--char-width: 75px;"></chars-grid>
                 </div>
-                <div>
+                <div class="d-flex column-gap-3 row-gap-1">
                     <div class="btn-group">
                         <template v-for="(order, index) in ['Release', 'Revival']">
                             <input :id="`input-gacha-order-${index}`" type="radio" class="btn-check" :value="order" v-model="checkedGachaOrder">
                             <label :for="`input-gacha-order-${index}`" class="btn btn-outline-success">{{order}}</label>
+                        </template>
+                    </div>
+                    <div class="btn-group">
+                        <template v-for="(selected, index) in ['Selected']">
+                            <input :id="`input-gacha-selected-${index}`" type="checkbox" class="btn-check" :true-value="selected" :false-value="undefined" v-model="checkedGachaSelected">
+                            <label :for="`input-gacha-selected-${index}`" class="btn btn-outline-secondary">{{selected}}</label>
                         </template>
                     </div>
                 </div>
@@ -262,14 +270,16 @@
             const editingPresetNameInput = ref()
             const tempSelectedCharNames = ref([])
 
-            const isCharView = ref()
+            const checkedViewMode = ref('Banners')
+
             const searchInput = ref()
             const checkedCharAvailability = ref()
             const checkedCharOrder = ref()
             const checkedCharSelected = ref()
 
-            const isGachaCardView = ref()
             const checkedGachaOrder = ref('Revival')
+            const checkedGachaSelected = ref('Selected')
+            const isGachaCardView = ref()
 
             const tokenizer = shallowRef()
 
@@ -709,7 +719,11 @@
             })
 
             const filteredGroupedGachaData = computed(() => {
-                let filteredGroupedGachaData = groupedGachaData.value.filter(({ key }) => key.pickUps.some(char => getCharSelected(char)))
+                let filteredGroupedGachaData = groupedGachaData.value
+                if (checkedGachaSelected.value == "Selected") {
+                    filteredGroupedGachaData = filteredGroupedGachaData.filter(({ key }) => key.pickUps.some(char => getCharSelected(char)))
+                }
+                
                 switch (checkedGachaOrder.value) {
                     case "Revival":
                         filteredGroupedGachaData.sort((a, b) => {
@@ -833,8 +847,8 @@
                 filteredGroupedGachaData, selectedCharData,
                 filteredCharData, filteredRarityGroupedCharData, filteredTierGroupedCharData,
                 userDataReady, presets, selectedPresetIndex, editingPresetIndex, editingPresetNameInput,
-                isCharView, searchInput, checkedCharAvailability, checkedCharOrder, checkedCharSelected,
-                checkedGachaOrder, isGachaCardView,
+                checkedViewMode, searchInput, checkedCharAvailability, checkedCharOrder, checkedCharSelected,
+                checkedGachaOrder, checkedGachaSelected, isGachaCardView,
                 showPresetModal, savePreset, deletePreset
             }
         }
