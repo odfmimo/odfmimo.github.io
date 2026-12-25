@@ -651,7 +651,7 @@
                     const nameJa = char.gachaChar.nameJa
                     if (nameJa) {
                         if (userDataReady.value) {
-                            if (isCharView.value) {
+                            if (checkedViewMode.value == 'Characters') {
                                 if (selectedPresetIndex.value == null) {
                                     if (tempSelectedCharNames.value.includes(nameJa)) tempSelectedCharNames.value = tempSelectedCharNames.value.filter(name => name != nameJa)
                                     else tempSelectedCharNames.value.push(nameJa)
