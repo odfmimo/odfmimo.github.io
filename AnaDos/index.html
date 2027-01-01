@@ -57,7 +57,7 @@
                     <button v-if="presets" class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         {{selectedPresetIndex == null ? "Default" : presets[selectedPresetIndex]?.name}}
                     </button>
-                    <button v-else class="btn btn-outline-primary" type="button" @click="googleLogin">Login</button>
+                    <button v-else class="btn btn-primary" type="button" @click="googleLogin">Login</button>
                     <ul class="dropdown-menu">
                         <li><a class="dropdown-item" :class="{ active: selectedPresetIndex === null }" href="#" @click="selectedPresetIndex = null"><span>Default</span></a></li>
                         <template v-for="(preset, index) in presets">
@@ -72,21 +72,12 @@
                         </template>
                         <li><hr class="dropdown-divider"></li>
                         <li>
-                            <a class="dropdown-item" href="#" @click="showPresetModal()">
-                                <div class="d-grid align-items-center" style="grid-template-columns: 1fr max-content;">
-                                    <span style="grid-column: 1 / 2;">Add</span>
-                                    <button class="btn btn-sm btn-link text-secondary p-1" style="grid-column: 2 / 3;"><i class="bi bi-plus-lg"></i></button>
-                                </div>
-                            </a>
+                            <a class="dropdown-item" href="#" @click="showPresetModal()"><i class="bi bi-plus-lg"></i> Add</a>
                         </li>
-                        <li><hr class="dropdown-divider"></li>
                         <li>
-                            <a class="dropdown-item" href="#" @click="googleLogout">
-                            <div class="d-grid align-items-center" style="grid-template-columns: 1fr max-content;">
-                                    <span style="grid-column: 1 / 2;">Logout</span>
-                                    <button class="btn btn-sm btn-link text-secondary p-1" style="grid-column: 2 / 3;"><i class="bi bi-arrow-right"></i></button>
-                                </div>
-                            </a>
+                            <div class="d-flex align-items-center">
+                                <button type="button" class="btn btn-primary mt-1 ms-auto me-2" @click="googleLogout">Logout</button>
+                            </div>
                         </li>
                     </ul>
                 </div>
