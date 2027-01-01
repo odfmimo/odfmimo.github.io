@@ -207,9 +207,11 @@
                     </div>
                 </span>
                 <span v-if="char.gachaChar?.limited" class="position-absolute bottom-0 end-0 badge text-bg-danger" style="font-size: 0.5rem;">Limited</span>
-                <!-- <span class="position-absolute bottom-0 start-0" style="font-size: 0.5rem;">
-                    <span v-if="char.youkai?.startRank == 1 || char.youkai?.hasRankUp" style="color: silver;">⬤</span>
-                </span> -->
+                <span class="position-absolute bottom-0 start-0" style="font-size: 0.75rem;">
+                    <span v-if="ranks?.bronze" style="color: #CD7F32;">⬤</span>
+                    <span v-if="ranks?.silver" style="color: silver;">⬤</span>
+                    <span v-if="ranks?.gold" style="color: gold;">⬤</span>
+                </span>
             </div>
         </div>
     </template>
@@ -250,11 +252,15 @@
     };
 
     const GACHA_URL = 'https://raw.githubusercontent.com/chira2chira/anados-checker/master/assets/gacha.yaml';
-    const CHAR_URL = 'https://raw.githubusercontent.com/chira2chira/anados-checker/master/assets/charactor.yaml';
+    const GACHA_CHAR_URL = 'https://raw.githubusercontent.com/chira2chira/anados-checker/master/assets/charactor.yaml';
 
     const BANNER_IMG_DIR = 'https://raw.githubusercontent.com/chira2chira/anados-checker/master/public/static/image/banner/en/main/';
     const CHAR_IMG_DIR = 'https://raw.githubusercontent.com/chira2chira/anados-checker/master/public/static/image/char/';
     const CLASS_IMG_DIR = 'https://raw.githubusercontent.com/chira2chira/anados-checker/master/public/static/image/class/';
+
+    const WIKI_API_URL = 'https://anothereidos.wikioasis.org/w/api.php';
+
+    const YOUKAI_DATA_URLS = ['https://you-kai.net/characters/__data.json', 'https://you-kai.net/en/characters/__data.json'];
 
     const RARITY_COLORS = new Proxy({}, {
         get(target, property, receiver) {
@@ -291,7 +297,7 @@
 
             const tokenizer = shallowRef()
 
-            const gachaCharDataPromise = fetch(CHAR_URL).then(response => response.text()).then(text => gachaCharData.value = yaml.load(text))
+            const gachaCharDataPromise = fetch(GACHA_CHAR_URL).then(response => response.text()).then(text => gachaCharData.value = yaml.load(text))
             const gachaDataPromise = fetch(GACHA_URL).then(response => response.text()).then(text => gachaData.value = yaml.load(text))
             kuromoji.createTokenizer().then(tokenizer_ => tokenizer.value = tokenizer_)
 
@@ -396,7 +402,7 @@
                         //         ...continuation
                         //     })
                         // })
-                        const response = await fetch("https://anothereidos.wikioasis.org/w/api.php?" + new URLSearchParams({
+                        const response = await fetch(WIKI_API_URL + "?" + new URLSearchParams({
                                 action: "query",
                                 format: "json",
                                 formatversion: 2,
@@ -505,31 +511,32 @@
                 }
             })
 
-            const youkaiDataPromise = Promise.all([fetch("https://you-kai.net/characters/__data.json"), fetch("https://you-kai.net/en/characters/__data.json")])
-                .then(responses => Promise.all(responses.map(response => response.json()))).then(data => {
-                    function resolve(nodes, index = 0) {
+            const youkaiDataPromise = Promise.all(YOUKAI_DATA_URLS.map(url => fetch(url).then(response => response.json())))
+                .then(async data => {
+                    function resolveSvelteNodes(nodes, index = 0) {
                         const value = nodes[index]
                         if (Array.isArray(value)) {
-                            return value.map((item) => resolve(nodes, item));
+                            return value.map((item) => resolveSvelteNodes(nodes, item));
                         }
                         if (value && typeof value === "object") {
-                            const result = {}
-                            for (const [key, index] of Object.entries(value)) {
-                                result[key] = resolve(nodes, index)
-                            }
-                            return result
+                            return Object.fromEntries(
+                                Object.entries(value).map(([key, childIndex]) => [
+                                    key,
+                                    resolveSvelteNodes(nodes, childIndex)
+                                ])
+                            )
                         }
                         return value
                     }
 
-                    youkaiData.value = data.map(data => {
+                    const characters = data.map(data => {
                         const charNodes = data?.nodes?.[2]?.data
-                        const result = resolve(charNodes)
+                        const result = resolveSvelteNodes(charNodes)
 
                         return result
-                    }).reduce((youkaiData, data) => {
+                    }).reduce((characters, data) => {
                         for (const character of data.characters) {
-                            const found = youkaiData.characters.find(({ id }) => character.id == id)
+                            const found = characters.find(({ id }) => character.id == id)
                             if (found) {
                                 for (const key of Object.keys(found)) {
                                     if (key in character) {
@@ -543,10 +550,40 @@
                                 }
                             }
                             else {
-                                youkaiData.characters.push(character)
+                                characters.push(character)
                             }
                         }
-                        return youkaiData
+                        return characters
+                    }, [])
+                    youkaiData.value = characters.map(character => ({ character }))
+
+                    youkaiData.value.forEach(async youkai => {
+                        const { character } = youkai
+                        const { id, name } = character
+                        if (character.hasRankUp) {
+                            const urls = [
+                                `https://you-kai.net/images/characters/full/FULL_${id}_1.webp`,
+                                `https://you-kai.net/images/characters/full/FULL_${id}_2.webp`
+                            ]
+
+                            const hashes = await Promise.all(urls.map(async url => {
+                                try {
+                                    const img = new Image()
+                                    img.crossOrigin = "anonymous"
+                                    img.src = url
+                                    await img.decode()
+                                    const hash = await phash(img, 8)
+                                    return hash
+                                } catch (error) {
+                                    console.error(error)
+                                    return null
+                                }
+                            }))
+                            if (hashes.every(hash => hash)) {
+                                const distance = hashes[0].hammingDistance(hashes[1])
+                                if (distance > 0) youkai.hasRankUpImage = true
+                            }
+                        }
                     })
                 })
 
@@ -554,25 +591,23 @@
             const charData = computed(() => {
                 const charData = gachaCharData.value.map(gachaChar => ({ gachaChar }))
 
-                if (youkaiData.value.characters) {
-                    let tempYoukaiCharacterData = [...youkaiData.value.characters]
-                    for (const char of charData) {
-                        const nameEn = char.gachaChar.nameEn.replace(/[^\p{L}\p{N}]/gu, "")
-                        const nameJa = char.gachaChar.nameJa.replace(/[^\p{L}\p{N}]/gu, "")
-                        const foundYoukai = tempYoukaiCharacterData.find(youkai => {
-                            const youkaiNameEn = youkai.name.en.replace(/[^\p{L}\p{N}]/gu, "")
-                            const youkaiTitleEn = youkai.title?.en?.replace(/[^\p{L}\p{N}]/gu, "")
-                            const youkaiNameJa = youkai.name.ja.replace(/[^\p{L}\p{N}]/gu, "")
-                            const youkaiTitleJa = youkai.title?.ja?.replace(/[^\p{L}\p{N}]/gu, "")
-                            if (youkai.isBase && nameEn == youkaiNameEn) return true
-                            if (youkai.isBase && nameJa == youkaiNameJa) return true
-                            if (youkaiNameEn && nameEn?.includes(youkaiNameEn) && youkaiTitleEn && nameEn?.includes(youkaiTitleEn)) return true
-                            if (youkaiNameJa && nameJa?.includes(youkaiNameJa) && youkaiTitleJa && nameJa?.includes(youkaiTitleJa)) return true
-                        })
-                        if (foundYoukai) {
-                            char.youkai = foundYoukai
-                            tempYoukaiCharacterData = tempYoukaiCharacterData.filter(youkai => youkai != foundYoukai)
-                        }
+                let tempYoukaiData = [...youkaiData.value]
+                for (const char of charData) {
+                    const nameEn = char.gachaChar.nameEn.replace(/[^\p{L}\p{N}]/gu, "")
+                    const nameJa = char.gachaChar.nameJa.replace(/[^\p{L}\p{N}]/gu, "")
+                    const foundYoukai = tempYoukaiData.find(youkai => {
+                        const youkaiNameEn = youkai.character.name.en.replace(/[^\p{L}\p{N}]/gu, "")
+                        const youkaiTitleEn = youkai.character.title?.en?.replace(/[^\p{L}\p{N}]/gu, "")
+                        const youkaiNameJa = youkai.character.name.ja.replace(/[^\p{L}\p{N}]/gu, "")
+                        const youkaiTitleJa = youkai.character.title?.ja?.replace(/[^\p{L}\p{N}]/gu, "")
+                        if (youkai.character.isBase && nameEn == youkaiNameEn) return true
+                        if (youkai.character.isBase && nameJa == youkaiNameJa) return true
+                        if (youkaiNameEn && nameEn?.includes(youkaiNameEn) && youkaiTitleEn && nameEn?.includes(youkaiTitleEn)) return true
+                        if (youkaiNameJa && nameJa?.includes(youkaiNameJa) && youkaiTitleJa && nameJa?.includes(youkaiTitleJa)) return true
+                    })
+                    if (foundYoukai) {
+                        char.youkai = foundYoukai
+                        tempYoukaiData = tempYoukaiData.filter(youkai => youkai != foundYoukai)
                     }
                 }
 
@@ -592,8 +627,8 @@
                         if (nameEn.includes(wikiCharNameAlt) && wikiCharTitle && nameEn.includes(wikiCharTitle)) return true
 
                         if (char.youkai) {
-                            const youkaiNameEn = char.youkai.name.en.replace(/[^\p{L}\p{N}]/gu, "")
-                            const youkaiTitleEn = char.youkai.title?.en?.replace(/[^\p{L}\p{N}]/gu, "")
+                            const youkaiNameEn = char.youkai.character.name.en.replace(/[^\p{L}\p{N}]/gu, "")
+                            const youkaiTitleEn = char.youkai.character.title?.en?.replace(/[^\p{L}\p{N}]/gu, "")
                             if (youkaiTitleEn && wikiCharTitle && youkaiTitleEn == wikiCharTitle) return true
                         }
                     })
@@ -606,54 +641,6 @@
 
                 return charData
             })
-
-            // Promise.all([charDataPromise, wikiDataPromise, youkaiDataPromise]).then(async () => {
-                // async function getHash(url) {
-                //     try {
-                //         const image = new Image()
-                //         image.crossOrigin = true
-                //         await new Promise ((resolve, reject) => {
-                //             image.onload = resolve
-                //             image.onerror = reject
-                //             image.src = url
-                //         })
-                //         const hash = await phash(image, 8)
-                //         return hash
-                //     }
-                //     catch (e) { return }
-                // }
-
-                // let tempCharHashData = []
-                // for (const char of tempCharData) {
-                //     const hash = await getHash(new URL(char.image, CHAR_IMG_DIR))
-                //     if (hash) tempCharHashData.push({ char, hash })
-                // }
-                // let tempWikiHashData = []
-                // for (const wiki of tempWikiData) {
-                //     const wikiCharDistance = []
-                //     const url = await fetch(`https://anothereidos.wikioasis.org/w/api.php?action=query&titles=File:FS_${wiki.pageTitle.toLowerCase()}.png&prop=imageinfo&iiprop=url&format=json&origin=*`).then(response => response.json()).then(data => {
-                //         const url = [...Object.values(data.query.pages ?? {})][0]?.imageinfo?.[0]?.url
-                //         return url
-                //     })
-                //     const hash = await getHash(url)
-                //     if (hash) tempWikiHashData.push({ wiki, hash })
-                // }
-                // let tempWikiCharDistanceData = tempWikiHashData.map(wikiHash => {
-                //     return tempCharHashData.map(charHash => {
-                //         const distance = wikiHash.hash.hammingDistance(charHash.hash)
-                //         return { wiki: wikiHash.wiki, char: charHash.char, distance }
-                //     })
-                // }).flat()
-                // while (tempWikiCharDistanceData.length > 0) {
-                //     const found = tempWikiCharDistanceData.reduce((minWikiCharDistance, wikiCharDistance) => (wikiCharDistance.distance < minWikiCharDistance.distance ? wikiCharDistance : minWikiCharDistance))
-                //     if (!found || found.distance > 8) break
-                //     else {
-                //         const { wiki, char } = found
-                //         nameMapData.value.push({ wiki, char })
-                //         tempWikiCharDistanceData = tempWikiCharDistanceData.filter(wikiCharDistance => wikiCharDistance.char != found.char || wikiCharDistance.wiki != found.wiki)
-                //     }
-                // }
-            // })
             
             function getCharSelected(char) {
                 if (char.gachaChar) {
@@ -901,11 +888,26 @@
             const rarityColor = computed(() => char.value.gachaChar?.rarity != null ? RARITY_COLORS[char.value.gachaChar.rarity] : null)
             const isSelected = computed(() => getCharSelected(char.value))
             const charTitle = computed(() => char.value.gachaChar?.nameEn ?? char.value.nameJa ?? char.value.fsChar)
+            const ranks = computed(() => {
+                const ranks = {}
+                if (char.value.youkai) {
+                    const startRank = char.value.youkai.character.startRank
+                    const hasRankUpImage = char.value.youkai.hasRankUpImage
+                    if (startRank === 0) {
+                        ranks.bronze = true
+                        if (hasRankUpImage) ranks.silver = true
+                    }
+                    if (startRank === 1) {
+                        ranks.silver = true
+                    }
+                }
+                return ranks
+            })
             function clickHandler(event) {
                 toggleCharSelected(char.value)
             }
             return {
-                char, charImgSrc, rarityColor, classImgSrc, isSelected, charTitle,
+                char, charImgSrc, rarityColor, classImgSrc, isSelected, charTitle, ranks,
                 clickHandler
             }
         },
