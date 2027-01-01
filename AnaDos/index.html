@@ -53,10 +53,11 @@
                         <label :for="`input-gacha-mode-${index}`" class="btn btn-outline-danger">{{mode}}</label>
                     </template>
                 </div>
-                <div v-if="userDataReady" class="btn-group ms-auto">
-                    <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <div class="ms-auto">
+                    <button v-if="presets" class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         {{selectedPresetIndex == null ? "Default" : presets[selectedPresetIndex]?.name}}
                     </button>
+                    <button v-else class="btn btn-outline-primary" type="button" @click="googleLogin">Login</button>
                     <ul class="dropdown-menu">
                         <li><a class="dropdown-item" :class="{ active: selectedPresetIndex === null }" href="#" @click="selectedPresetIndex = null"><span>Default</span></a></li>
                         <template v-for="(preset, index) in presets">
@@ -70,7 +71,23 @@
                             </li>
                         </template>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="#" @click="showPresetModal()"><i class="bi bi-plus-lg"></i></a></li>
+                        <li>
+                            <a class="dropdown-item" href="#" @click="showPresetModal()">
+                                <div class="d-grid align-items-center" style="grid-template-columns: 1fr max-content;">
+                                    <span style="grid-column: 1 / 2;">Add</span>
+                                    <button class="btn btn-sm btn-link text-secondary p-1" style="grid-column: 2 / 3;"><i class="bi bi-plus-lg"></i></button>
+                                </div>
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item" href="#" @click="googleLogout">
+                            <div class="d-grid align-items-center" style="grid-template-columns: 1fr max-content;">
+                                    <span style="grid-column: 1 / 2;">Logout</span>
+                                    <button class="btn btn-sm btn-link text-secondary p-1" style="grid-column: 2 / 3;"><i class="bi bi-arrow-right"></i></button>
+                                </div>
+                            </a>
+                        </li>
                     </ul>
                 </div>
             </div>
@@ -229,6 +246,7 @@
 
     import * as FirebaseApp from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
     import * as FirebaseDatabase from "https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js";
+    import * as FirebaseAuth from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyAKi1sdKptU9JoFxB2YxtCq8M5cSDIh9vQ",
@@ -263,8 +281,7 @@
 
             const youkaiData = ref([])
 
-            const userDataReady = ref()
-            const presets = ref([])
+            const presets = ref(null)
             const selectedPresetIndex = ref(null)
             const editingPresetIndex = ref(null)
             const editingPresetNameInput = ref()
@@ -287,19 +304,34 @@
             const gachaDataPromise = fetch(GACHA_URL).then(response => response.text()).then(text => gachaData.value = yaml.load(text))
             kuromoji.createTokenizer().then(tokenizer_ => tokenizer.value = tokenizer_)
 
-            const db = FirebaseDatabase.getDatabase(FirebaseApp.initializeApp(firebaseConfig))
+            const firebaseApp = FirebaseApp.initializeApp(firebaseConfig)
 
-            const userDataDbRef = FirebaseDatabase.ref(db, "AnaDos/UserData")
-            const userDataPromise = new Promise(resolve => {
-                FirebaseDatabase.onValue(userDataDbRef, (snapshot) => {
-                    const data = snapshot.val()
-                    if (data) {
-                        presets.value = data.presets ?? []
-                    }
-                    userDataReady.value = true
-                    resolve()
-                })
+            const firebaseAuth = FirebaseAuth.getAuth(firebaseApp)
+            const googleAuthProvider = new FirebaseAuth.GoogleAuthProvider()
+
+            const firebaseDb = FirebaseDatabase.getDatabase(firebaseApp)
+            let userDataDbRef = null
+            let userDataDbUnsubscribe = null
+            FirebaseAuth.onAuthStateChanged(firebaseAuth, (user) => {
+                if (user) {
+                    userDataDbRef = FirebaseDatabase.ref(firebaseDb, "AnaDos/UserData/" + user.uid)
+                    userDataDbUnsubscribe?.()
+                    presets.value = null
+                    selectedPresetIndex.value = null
+                    userDataDbUnsubscribe = FirebaseDatabase.onValue(userDataDbRef, (snapshot) => {
+                        const data = snapshot.val()
+                        if (data) {
+                            presets.value = data.presets ?? []
+                        }
+                    })
+                } else {
+                    userDataDbUnsubscribe?.()
+                    presets.value = null
+                    selectedPresetIndex.value = null
+                    userDataDbUnsubscribe = null
+                }
             })
+
 
             const presetModalDivRef = useTemplateRef('preset-modal-div')
             let presetModal = null
@@ -318,17 +350,18 @@
                 presetModal.show()
             }
             function savePreset() {
-                if (userDataReady.value) {
-                    const presetName = editingPresetNameInput.value.trim()
-                    if (presetName != '') {
-                        if (editingPresetIndex.value == null) {
-                            presets.value.push({ name: presetName, selectedCharNames: [] })
-                            selectedPresetIndex.value = presets.value.length - 1
-                        }
-                        else {
-                            presets.value[editingPresetIndex.value].name = presetName
-                            selectedPresetIndex.value = editingPresetIndex.value
-                        }
+                const presetName = editingPresetNameInput.value.trim()
+                if (presetName != '') {
+                    if (editingPresetIndex.value == null) {
+                        presets.value.push({ name: presetName, selectedCharNames: [] })
+                        selectedPresetIndex.value = presets.value.length - 1
+                    }
+                    else {
+                        presets.value[editingPresetIndex.value].name = presetName
+                        selectedPresetIndex.value = editingPresetIndex.value
+                    }
+                    
+                    if (userDataDbRef) {
                         FirebaseDatabase.update(userDataDbRef, {
                             presets: [...presets.value]
                         })
@@ -336,10 +369,10 @@
                 }
             }
             function deletePreset() {
-                if (userDataReady.value) {
-                    if (editingPresetIndex.value != null) {
-                        presets.value.splice(editingPresetIndex.value, 1)
-                        selectedPresetIndex.value = null
+                if (editingPresetIndex.value != null) {
+                    presets.value.splice(editingPresetIndex.value, 1)
+                    selectedPresetIndex.value = null
+                    if (userDataDbRef) {
                         FirebaseDatabase.update(userDataDbRef, {
                             presets: [...presets.value]
                         })
@@ -650,38 +683,34 @@
                 if (char.gachaChar) {
                     const nameJa = char.gachaChar.nameJa
                     if (nameJa) {
-                        if (userDataReady.value) {
-                            if (checkedViewMode.value == 'Characters') {
-                                if (selectedPresetIndex.value == null) {
-                                    if (tempSelectedCharNames.value.includes(nameJa)) tempSelectedCharNames.value = tempSelectedCharNames.value.filter(name => name != nameJa)
-                                    else tempSelectedCharNames.value.push(nameJa)
-                                }
-                                else {
-                                    const preset = presets.value[selectedPresetIndex.value]
-                                    if (!preset.selectedCharNames) preset.selectedCharNames = []
-                                    if (preset.selectedCharNames.includes(nameJa)) preset.selectedCharNames = preset.selectedCharNames.filter(name => name != nameJa)
-                                    else preset.selectedCharNames.push(nameJa)
-                                    FirebaseDatabase.update(userDataDbRef, {
-                                        presets: [...presets.value]
-                                    })
-                                }
+                        if (checkedViewMode.value == 'Characters') {
+                            if (selectedPresetIndex.value == null) {
+                                if (tempSelectedCharNames.value.includes(nameJa)) tempSelectedCharNames.value = tempSelectedCharNames.value.filter(name => name != nameJa)
+                                else tempSelectedCharNames.value.push(nameJa)
+                            }
+                            else {
+                                const preset = presets.value[selectedPresetIndex.value]
+                                if (!preset.selectedCharNames) preset.selectedCharNames = []
+                                if (preset.selectedCharNames.includes(nameJa)) preset.selectedCharNames = preset.selectedCharNames.filter(name => name != nameJa)
+                                else preset.selectedCharNames.push(nameJa)
+                                FirebaseDatabase.update(userDataDbRef, {
+                                    presets: [...presets.value]
+                                })
                             }
                         }
                     }
                 }
             }
             function clearSelectedCharNames() {
-                if (userDataReady.value) {
-                    if (selectedPresetIndex.value == null) {
-                        tempSelectedCharNames.value = []
-                    }
-                    else {
-                        const preset = presets.value[selectedPresetIndex.value]
-                        preset.selectedCharNames = []
-                        FirebaseDatabase.update(userDataDbRef, {
-                            presets: [...presets.value]
-                        })
-                    }
+                if (selectedPresetIndex.value == null) {
+                    tempSelectedCharNames.value = []
+                }
+                else {
+                    const preset = presets.value[selectedPresetIndex.value]
+                    preset.selectedCharNames = []
+                    FirebaseDatabase.update(userDataDbRef, {
+                        presets: [...presets.value]
+                    })
                 }
             }
             provide('getCharSelected', getCharSelected)
@@ -843,13 +872,30 @@
                 if (oldValue) upperDivResizeObserver.disconnect()
             })
 
+            async function googleLogin() {
+                const result = await FirebaseAuth.signInWithPopup(firebaseAuth, googleAuthProvider)
+                const user = result.user;
+                console.log(user)
+
+                const allowedRef = FirebaseDatabase.ref(firebaseDb, "AnaDos/AllowedUsers/" + user.uid)
+                const snapshot = await FirebaseDatabase.get(allowedRef)
+
+                if (snapshot.val() !== true) {
+                    await FirebaseAuth.signOut(firebaseAuth)
+                }
+            }
+
+            async function googleLogout() {
+                await FirebaseAuth.signOut(firebaseAuth)
+            }
+
             return {
                 filteredGroupedGachaData, selectedCharData,
                 filteredCharData, filteredRarityGroupedCharData, filteredTierGroupedCharData,
-                userDataReady, presets, selectedPresetIndex, editingPresetIndex, editingPresetNameInput,
+                presets, selectedPresetIndex, editingPresetIndex, editingPresetNameInput,
                 checkedViewMode, searchInput, checkedCharAvailability, checkedCharOrder, checkedCharSelected,
                 checkedGachaOrder, checkedGachaSelected, isGachaCardView,
-                showPresetModal, savePreset, deletePreset
+                googleLogin, googleLogout, showPresetModal, savePreset, deletePreset
             }
         }
     }).component('Char', {
