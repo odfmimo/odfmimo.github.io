@@ -557,34 +557,34 @@
                     }, [])
                     youkaiData.value = characters.map(character => ({ character }))
 
-                    youkaiData.value.forEach(async youkai => {
-                        const { character } = youkai
-                        const { id, name } = character
-                        if (character.hasRankUp) {
-                            const urls = [
-                                `https://you-kai.net/images/characters/full/FULL_${id}_1.webp`,
-                                `https://you-kai.net/images/characters/full/FULL_${id}_2.webp`
-                            ]
+                    // youkaiData.value.forEach(async youkai => {
+                    //     const { character } = youkai
+                    //     const { id, name } = character
+                    //     if (character.hasRankUp) {
+                    //         const urls = [
+                    //             `https://you-kai.net/images/characters/full/FULL_${id}_1.webp`,
+                    //             `https://you-kai.net/images/characters/full/FULL_${id}_2.webp`
+                    //         ]
 
-                            const hashes = await Promise.all(urls.map(async url => {
-                                try {
-                                    const img = new Image()
-                                    img.crossOrigin = "anonymous"
-                                    img.src = url
-                                    await img.decode()
-                                    const hash = await phash(img, 8)
-                                    return hash
-                                } catch (error) {
-                                    console.error(error)
-                                    return null
-                                }
-                            }))
-                            if (hashes.every(hash => hash)) {
-                                const distance = hashes[0].hammingDistance(hashes[1])
-                                if (distance > 0) youkai.hasRankUpImage = true
-                            }
-                        }
-                    })
+                    //         const hashes = await Promise.all(urls.map(async url => {
+                    //             try {
+                    //                 const img = new Image()
+                    //                 img.crossOrigin = "anonymous"
+                    //                 img.src = url
+                    //                 await img.decode()
+                    //                 const hash = await phash(img, 8)
+                    //                 return hash
+                    //             } catch (error) {
+                    //                 console.error(error)
+                    //                 return null
+                    //             }
+                    //         }))
+                    //         if (hashes.every(hash => hash)) {
+                    //             const distance = hashes[0].hammingDistance(hashes[1])
+                    //             if (distance > 0) youkai.hasRankUpImage = true
+                    //         }
+                    //     }
+                    // })
                 })
 
             
